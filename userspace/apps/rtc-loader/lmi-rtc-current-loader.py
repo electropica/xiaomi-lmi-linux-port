@@ -8,8 +8,11 @@ import time
 
 module = Path('/usr/local/lib/lmi-rtc/rtc-pm8xxx.ko')
 expected = '73bc870ded5a61e6c0d382cb73c6bb0a3e55b25fd01db4df253a2ee338958b49'
-kernel = 'kernel_sha=a7c53444cda24011a821031829219056e5d948b55536a0e6e3d0734baa3264b7'
-if kernel not in Path('/proc/cmdline').read_text().split():
+kernels = {
+    'kernel_sha=a7c53444cda24011a821031829219056e5d948b55536a0e6e3d0734baa3264b7',
+    'kernel_sha=f7ddc1f623bba1e6b4406a8daf7ba512585d35c2761e84a1c6c2ad61510fa15a',
+}
+if not kernels.intersection(Path('/proc/cmdline').read_text().split()):
     raise SystemExit('Unexpected kernel; RTC module not loaded')
 if hashlib.sha256(module.read_bytes()).hexdigest() != expected:
     raise SystemExit('RTC module checksum mismatch')

@@ -1,0 +1,37 @@
+--- a/drivers/power/supply/qcom_pm8150b_charger.c
++++ b/drivers/power/supply/qcom_pm8150b_charger.c
+@@ -18,6 +18,7 @@
+ #include <linux/module.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm_wakeirq.h>
++#include <linux/pm_wakeup.h>
+ #include <linux/of.h>
+ #include <linux/power_supply.h>
+ #include <linux/regmap.h>
+@@ -1274,6 +1275,11 @@
+ 	return 0;
+ }
+ 
++static void smb5_disable_wakeup(void *dev)
++{
++	device_init_wakeup(dev, false);
++}
++
+ static int smb5_probe(struct platform_device *pdev)
+ {
+ 	struct power_supply_config supply_config = {};
+@@ -1386,7 +1392,13 @@
+ 	if (rc < 0)
+ 		return rc;
+ 
+-	rc = dev_pm_set_wake_irq(chip->dev, chip->cable_irq);
++	rc = device_init_wakeup(chip->dev, true);
++	if (rc < 0)
++		return dev_err_probe(chip->dev, rc, "Couldn't enable wakeup\n");
++	rc = devm_add_action_or_reset(chip->dev, smb5_disable_wakeup, chip->dev);
++	if (rc < 0)
++		return dev_err_probe(chip->dev, rc, "Couldn't manage wakeup\n");
++	rc = devm_pm_set_wake_irq(chip->dev, chip->cable_irq);
+ 	if (rc < 0)
+ 		return dev_err_probe(chip->dev, rc, "Couldn't set wake irq\n");
+ 

@@ -1,0 +1,11 @@
+# USB cable wake candidate — 30 November–1 December 2026
+
+The physical PM8150B charger device did not expose `power/wakeup`, although the separately registered power-supply class device reported it enabled. The candidate initializes wakeup on the physical device before associating the existing `usb-plugin` interrupt. The tested board DTB remains unchanged. This distinction corrects the earlier inference that class-device `enabled` proved the physical charger IRQ was armed.
+
+The candidate kernel `f7ddc1f623bba1e6b4406a8daf7ba512585d35c2761e84a1c6c2ad61510fa15a` and temporary menu `18354e64021fedbe5680a4d91f97edf03341ab1deadad8a3a8b4b70eccb73d00` were built and tested without persistent flashing. On this temporary boot, physical charger wakeup was `enabled`. A test suspended on battery with a 180-second RTC fallback; USB reconnection was followed by system resume around 99 seconds after suspend entry. The `usb-plugin` IRQ increased by one, RTC and power-key IRQ counts did not change, the battery reported charging, and the unused alarm was removed. IRQ snapshots bracket both transitions and are not an exclusive hardware wake-reason proof; user-space screen behavior is separate.
+
+The old RTC loader rejected the changed kernel identifier. A module independently rebuilt against the candidate produced the same `73bc870d…` hash and was loaded only after clock and PMIC register checks. Ten timed suspend intervals followed; automatic module loading on a subsequent reboot was not yet tested.
+
+An A/B/A/B/A trial on battery, about one hour each with two RTC resumes per hour, compared physical charger wakeup enabled versus disabled. Raw MSOC and mirror agreed at each boundary; each phase fell 11 raw counts (roughly 112 mA using a learned 2617 mAh and 255 steps). A one-count/hour difference is roughly 10 mA, before other uncertainty. This trial found no detectable difference; it does not prove zero power cost or establish the cause of the broader standby drain. RTC monitoring continued overnight to the user's reconnection around 06:12, with wakeup restored to enabled.
+
+The currently booted menu is temporary. Persistent flash and readback, cold-boot wake/charge/audio/camera checks, and automatic RTC loader checks remain outstanding. Raw captures remain private.
