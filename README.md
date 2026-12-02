@@ -13,11 +13,11 @@ confirmed on the phone; recent desktop improvements continue to be tested.
 
 The Linux 7 port boots Mobian from a persistent menu and runs a personalized Phosh desktop. Recent handset tests have demonstrated:
 
-- **A touch-friendly desktop:** display, touchscreen, unlock, gestures, application drawer and GPU rendering.
+- **A touch-friendly desktop:** display, touchscreen, unlock, application drawer and GPU rendering. The drawer's downward-close gesture is currently unreliable; its back button works.
 - **A tailored home screen:** favorites, drawer scrolling, search and the requested 300% display scale.
-- **Rear camera and flashlight:** a working camera preview with corrected orientation, plus flashlight control through its app.
-- **Sound and media:** speaker playback was confirmed on the reconstructed Linux 7 kernel; Lollypop playlists were also restored and confirmed on the current installation.
-- **Connectivity and power:** Wi-Fi and USB networking, battery reporting, charging, `s2idle` suspend and repeated RTC-timed wakes. The tested RTC module is loaded after time synchronization on the current setup.
+- **Rear camera and flashlight:** rear-camera preview and flashlight control have been demonstrated; camera preview and photos are currently intermittent.
+- **Sound and media:** speaker playback and consecutive tracks have been demonstrated, with an intermittent playback failure still being investigated.
+- **Connectivity and power:** Wi-Fi and USB networking, battery reporting, charging, `s2idle` suspend and repeated RTC-timed wakes. USB reconnection woke a temporary boot of the kernel now installed; the RTC module loads after time synchronization. See the [2 December status](docs/status/MOBIAN-2026-12-02.md) for validation limits.
 - **Recovery choices:** a boot menu with Android/LineageOS and recovery paths alongside Mobian.
 
 These are results observed during development, not a guarantee that every mode works on every build. The [current build status](docs/status/CURRENT-BUILD.md) and dated [validation records](docs/validation/) provide the details.
