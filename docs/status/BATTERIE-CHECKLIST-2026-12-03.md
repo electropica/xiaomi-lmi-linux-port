@@ -4,9 +4,9 @@
 
 ## Essais réalisés
 
-| État | Test et date | Build pour ce test | Résultat et amélioration constatée |
+| État | Test et date | Build pour ce test | Résultat et amélioration constatée | À refaire ? |
 |---|---|---|---|
-| [x] | Référence LineageOS, nuit du 12 au 13 novembre | Non | 82 → 81 % affichés en 10 h 32 ; compteur aux bornes affecté par la charge. Trop peu précis pour établir des mA ou un facteur d'écart fiable. |
+|---|---|---|---|---|
 | [x] | Mobian, éveillé écran éteint, Wi-Fi actif puis avion, novembre | Non | Environ 141 contre 138 mA relevés : différence non significative. Pas de gain Wi-Fi établi. |
 | [x] | Nuit Mobian, 12 novembre | Non | 69 → 46 % en 5 h 47, environ 3,97 points/h. État de suspension et conditions précises à revalider dans les captures ; estimation d'environ 104 mA avec 2 617 mAh, pas mesure directe. |
 | [x] | Veille témoin, Bluetooth bloqué, pilote Wi-Fi retiré, puis combinaison, 27–28 novembre | Non pour la comparaison ; noyau expérimental en service | Témoins ≈ 102–113 mA estimés ; Bluetooth ou Wi-Fi seuls ≈ 102 mA estimés. Combinaison ≈ 245 mA dans une seule phase : anomalie non attribuée et non répétée. Le retrait du pilote a entraîné un risque de panic dans d'autres essais : ne pas reproduire aveuglément. |
