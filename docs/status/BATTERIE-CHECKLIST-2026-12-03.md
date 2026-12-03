@@ -5,17 +5,17 @@
 ## Essais réalisés
 
 | État | Test et date | Build pour ce test | Résultat et amélioration constatée | À refaire ? |
-|---|---|---|---|
 |---|---|---|---|---|
-| [x] | Mobian, éveillé écran éteint, Wi-Fi actif puis avion, novembre | Non | Environ 141 contre 138 mA relevés : différence non significative. Pas de gain Wi-Fi établi. |
-| [x] | Nuit Mobian, 12 novembre | Non | 69 → 46 % en 5 h 47, environ 3,97 points/h. État de suspension et conditions précises à revalider dans les captures ; estimation d'environ 104 mA avec 2 617 mAh, pas mesure directe. |
-| [x] | Veille témoin, Bluetooth bloqué, pilote Wi-Fi retiré, puis combinaison, 27–28 novembre | Non pour la comparaison ; noyau expérimental en service | Témoins ≈ 102–113 mA estimés ; Bluetooth ou Wi-Fi seuls ≈ 102 mA estimés. Combinaison ≈ 245 mA dans une seule phase : anomalie non attribuée et non répétée. Le retrait du pilote a entraîné un risque de panic dans d'autres essais : ne pas reproduire aveuglément. |
-| [x] | UFS : délai de clock gating 150 → 50 ms, 29 novembre | Non | 9 crans MSOC/h contre 10–11 en témoins : pas de gain établi à la résolution de la jauge. |
-| [x] | Modem PCIe : contrôle runtime `on` / `auto` / `on`, 30 novembre | Non | D0 → D3hot confirmé côté système ; 12 / 11 / 11 crans MSOC par heure. Aucun gain net mesurable. Ce test n'établit pas une coupure physique complète du modem. |
-| [x] | Logger arrêté puis PCIe `auto`, témoins intercalés, nuit du 1er au 2 décembre | Non | Archives locales : 229→216, 216→204, 204→192, 192→180, 180→168 crans MSOC sur cinq phases successives. Pas d'amélioration nette au regard de la résolution. Un état runtime ne prouve pas l'extinction électrique. |
-| [x] | `fwupd` et `power-profiles-daemon` arrêtés séparément, 2 décembre | Non | Environ 10 crans MSOC/h à chaque phase et aux témoins : aucun gain discernable. |
-| [x] | Mise en veille et réveils RTC | Oui : pilote RTC et menus candidats antérieurs | Réveils programmés utilisés sur plusieurs campagnes. Ne prouvent pas à eux seuls la résidence matérielle profonde. Les réveils USB ont connu des régressions : validation distincte nécessaire. |
-| [x] | PCIe global forcé / retrait de pilote, 2 décembre | Oui pour le noyau diagnostique ; réglage global testé | Erreurs AER, perte du modem ou panic selon l'essai. Aucun gain exploitable ; ne pas relancer cette manipulation à l'identique. |
+| [x] | Référence LineageOS, nuit du 12 au 13 novembre | Non | 82 → 81 % affichés en 10 h 32 ; compteur aux bornes affecté par la charge. Trop peu précis pour établir des mA ou un facteur d'écart fiable. | Oui : bornes fiables |
+| [x] | Mobian, éveillé écran éteint, Wi-Fi actif puis avion, novembre | Non | Environ 141 contre 138 mA relevés : différence non significative. Pas de gain Wi-Fi établi. | Après changement radio |
+| [x] | Nuit Mobian, 12 novembre | Non | 69 → 46 % en 5 h 47, environ 3,97 points/h. État de suspension et conditions précises à revalider dans les captures ; estimation d'environ 104 mA avec 2 617 mAh, pas mesure directe. | Après correction |
+| [x] | Veille témoin, Bluetooth bloqué, pilote Wi-Fi retiré, puis combinaison, 27–28 novembre | Non pour la comparaison ; noyau expérimental en service | Témoins ≈ 102–113 mA estimés ; Bluetooth ou Wi-Fi seuls ≈ 102 mA estimés. Combinaison ≈ 245 mA dans une seule phase : anomalie non attribuée et non répétée. Le retrait du pilote a entraîné un risque de panic dans d'autres essais : ne pas reproduire aveuglément. | Après correction radio sûre |
+| [x] | UFS : délai de clock gating 150 → 50 ms, 29 novembre | Non | 9 crans MSOC/h contre 10–11 en témoins : pas de gain établi à la résolution de la jauge. | Après changement UFS |
+| [x] | Modem PCIe : contrôle runtime `on` / `auto` / `on`, 30 novembre | Non | D0 → D3hot confirmé côté système ; 12 / 11 / 11 crans MSOC par heure. Aucun gain net mesurable. Ce test n'établit pas une coupure physique complète du modem. | Après changement modem réel |
+| [x] | Logger arrêté puis PCIe `auto`, témoins intercalés, nuit du 1er au 2 décembre | Non | Archives locales : 229→216, 216→204, 204→192, 192→180, 180→168 crans MSOC sur cinq phases successives. Pas d'amélioration nette au regard de la résolution. Un état runtime ne prouve pas l'extinction électrique. | Après changement ciblé |
+| [x] | `fwupd` et `power-profiles-daemon` arrêtés séparément, 2 décembre | Non | Environ 10 crans MSOC/h à chaque phase et aux témoins : aucun gain discernable. | Après modification des services |
+| [x] | Mise en veille et réveils RTC | Oui : pilote RTC et menus candidats antérieurs | Réveils programmés utilisés sur plusieurs campagnes. Ne prouvent pas à eux seuls la résidence matérielle profonde. Les réveils USB ont connu des régressions : validation distincte nécessaire. | Après changement RTC ou noyau |
+| [x] | PCIe global forcé / retrait de pilote, 2 décembre | Oui pour le noyau diagnostique ; réglage global testé | Erreurs AER, perte du modem ou panic selon l'essai. Aucun gain exploitable ; ne pas relancer cette manipulation à l'identique. | Non à identique |
 
 Sources locales : `work/battery-diagnostic-kernel-20261124/RESULTAT-NUIT-20261128.md`, `work/battery-multitest-20261129-results/`, `work/modem-ab-results-20261130/`, `work/night-results-20261202/`, `docs/status/MOBIAN-2026-12-02.md`, `work/battery-comparison-20261112/lineage/RESULTAT-NUIT-20261113.md`.
 
