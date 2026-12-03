@@ -19,6 +19,21 @@
 
 Sources locales : `work/battery-diagnostic-kernel-20261124/RESULTAT-NUIT-20261128.md`, `work/battery-multitest-20261129-results/`, `work/modem-ab-results-20261130/`, `work/night-results-20261202/`, `docs/status/MOBIAN-2026-12-02.md`, `work/battery-comparison-20261112/lineage/RESULTAT-NUIT-20261113.md`.
 
+### Répétitions identifiées dans les archives examinées
+
+Les phases sont regroupées ci-dessous quand les bornes sont disponibles. Deux demi-heures consécutives d'une même phase ne sont pas deux répétitions indépendantes. Les témoins de dates différentes peuvent avoir été réalisés avec des noyaux ou conditions différents : ne pas les considérer interchangeables sans vérification.
+
+| Test répété | Date | Nombre et résultats des phases retrouvées | À refaire ? |
+|---|---|---|---|
+| Témoin de veille, campagne radios | 27–28 novembre | Deux témoins : 217→206 et 162→152 crans MSOC, soit respectivement 11 et 10 crans en environ 1 h. Les phases Bluetooth, Wi-Fi et combinaison sont chacune un essai distinct. | Après correction ou changement significatif, avec témoin apparié. |
+| Témoin de veille, campagne UFS | 29 novembre | Trois témoins d'environ 1 h : 11, 10 et 10 crans MSOC. Une phase clock gating à 9 crans ; une phase au rythme de réveil différent à 10 crans. | Pas la même comparaison sans changement de la politique UFS. |
+| Témoin modem PCIe `on`, autour de `auto` | 30 novembre | Deux témoins `on` : 12 et 11 crans MSOC ; un essai `auto` : 11 crans. Durées environ 1 h chacune. | Seulement si une modification change effectivement l'état ou l'alimentation du modem. |
+| Témoin de veille, logger et PCIe | Nuit du 1er au 2 décembre | Trois témoins : 229→216, 204→192, 180→168 ; logger arrêté : 216→204 ; PCIe `auto` : 192→180. Chaque phase regroupe deux demi-heures. | Après changement ciblé ; pas de gain net établi ici. |
+| Témoin entre essais de services | 2 décembre | Témoins intercalés autour des phases `fwupd` et `power-profiles-daemon` : environ 10 crans/h ; nombre et bornes exacts à compléter depuis les journaux. | Après changement prouvé des services ou de leur activité. |
+| Veille avec réveil RTC | Plusieurs campagnes, dont 27–28 novembre et 1er–2 décembre | Répétitions documentées, nombre total non encore établi ; la fréquence de réveil et le noyau peuvent différer. | Après modification du noyau, du RTC ou du réveil. |
+
+Cette liste ne prétend pas compter tous les essais historiques : compléter dates et répétitions au fur et à mesure du dépouillement des archives, sans inventer de phases manquantes.
+
 ### Refaire après un changement ?
 
 | Test réalisé | À refaire ? | Déclencheur précis |
