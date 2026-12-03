@@ -14,6 +14,7 @@
 | [x] | Modem PCIe : contrôle runtime `on` / `auto` / `on`, 30 novembre | Non | D0 → D3hot confirmé côté système ; 12 / 11 / 11 crans MSOC par heure. Aucun gain net mesurable. Ce test n'établit pas une coupure physique complète du modem. | Après changement modem réel |
 | [x] | Logger arrêté puis PCIe `auto`, témoins intercalés, nuit du 1er au 2 décembre | Non | Archives locales : 229→216, 216→204, 204→192, 192→180, 180→168 crans MSOC sur cinq phases successives. Pas d'amélioration nette au regard de la résolution. Un état runtime ne prouve pas l'extinction électrique. | Après changement ciblé |
 | [x] | `fwupd` et `power-profiles-daemon` arrêtés séparément, 2 décembre | Non | Environ 10 crans MSOC/h à chaque phase et aux témoins : aucun gain discernable. | Après modification des services |
+| [x] | Témoins et arrêts séparés audio, Avahi, vnStat, 3 décembre | Non | Témoins 11, 10, 10, 10 crans MSOC/h ; audio 10, Avahi 10, vnStat 11. Aucun gain net discernable ; chaque facteur testé une seule fois. | Après changement significatif ou mesure plus précise |
 | [x] | Mise en veille et réveils RTC | Oui : pilote RTC et menus candidats antérieurs | Réveils programmés utilisés sur plusieurs campagnes. Ne prouvent pas à eux seuls la résidence matérielle profonde. Les réveils USB ont connu des régressions : validation distincte nécessaire. | Après changement RTC ou noyau |
 | [x] | PCIe global forcé / retrait de pilote, 2 décembre | Oui pour le noyau diagnostique ; réglage global testé | Erreurs AER, perte du modem ou panic selon l'essai. Aucun gain exploitable ; ne pas relancer cette manipulation à l'identique. | Non à identique |
 
@@ -49,11 +50,11 @@ Cette liste ne prétend pas compter tous les essais historiques : compléter dat
 | Réveils RTC | Après modification du noyau, du RTC ou des règles de réveil | Vérifier les bornes, le nombre de réveils et l'absence d'allumage intempestif. |
 | Forçage PCIe global / retrait du pilote | Non à l'identique | Réexaminer seulement avec un correctif ciblé et un plan de récupération ; les anciens essais ont produit des incidents. |
 
-## Campagne en cours — résultat attendu au retour
+## Dernière campagne analysée
 
 | État | Test du 3 décembre | Build | Résultat |
 |---|---|---|---|
-| [ ] | Témoins intercalés et arrêt de la pile audio, d'Avahi puis de vnStat | Aucun nouveau build pour ces phases | En cours ; aucun gain établi avant lecture des fichiers au retour. Vérifier notamment qu'un socket n'a pas relancé Avahi. Chaque phase exige état effectif, bornes et restauration valides. |
+| [x] | Témoins intercalés et arrêt de la pile audio, d'Avahi puis de vnStat | Aucun nouveau build | Témoins : 11 / 10 / 10 / 10 crans MSOC ; audio : 10 ; Avahi : 10 ; vnStat : 11. Aucun gain net discernable. Deux suspensions comptées par phase ; services restaurés. |
 
 ## Checklist des prochaines pistes
 
@@ -61,7 +62,7 @@ Comparer chaque facteur à un témoin avant et après, idéalement 1 à 2 h par 
 
 | État | Test à faire et intérêt | Build nécessaire ? | Résultat attendu / limite |
 |---|---|---|---|
-| [ ] | Exploiter les résultats de la campagne du 3 décembre et vérifier la restauration des services | Non | Déterminer si audio, Avahi ou vnStat présentent une différence supérieure à la résolution ; sinon classer sans rejouer. |
+| [x] | Exploiter les résultats de la campagne du 3 décembre et vérifier la restauration des services | Non | Fait : aucun gain net discernable ; services restaurés. |
 | [ ] | Vérifier les bornes de veille : journaux suspend/resume, réveils, durée et démarrages | Non si les journaux existent | Distinguer décharge en s2idle et temps éveillé. `s2idle` ne prouve pas à lui seul un effondrement matériel profond. |
 | [ ] | Affiner la référence LineageOS avec compteur de charge local avant et après, sans charge entre les bornes | Non si lecture disponible localement | Établir un courant moyen comparable ; indiquer l'incertitude et l'effet du réveil. Ne pas reprendre comme preuve le calcul à partir d'un seul point affiché. |
 | [ ] | Rechercher activité UFS et écritures en veille dans les captures ; comparer politiques Android/Mobian | Non pour l'analyse | Séparer réveils, collecte et accès périodiques ; aucun gain présumé. |
