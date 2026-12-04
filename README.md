@@ -14,7 +14,7 @@ The main investigation is standby battery drain. See the [complete battery test 
 | Suspend and wake | `s2idle` and scheduled RTC wakes have been exercised; USB wake and the hardware's actual low-power state require separate validation. | [Device status](docs/status/MOBIAN-2026-12-02.md) |
 | Rear camera and audio | Both have worked on the handset; intermittent camera preview and playback issues have also been observed. | [Device status](docs/status/MOBIAN-2026-12-02.md) and [validation records](docs/validation/) |
 | Front camera | Hardware and software bring-up remains an investigation; functionality has not been established by the archived audit alone. | [Linux 7 development](kernel/experimental/linux7/README.md) |
-| Builds and recovery | A Linux 7.3 port is being prepared; experimental builds need their own device validation and recovery plan. | [Linux 7.3 port](docs/status/LINUX-7.3-PORT.md), [current build status](docs/status/CURRENT-BUILD.md) and [boot menu](build/boot-menu/permanent/README.md) |
+| Builds and recovery | Linux 7.3 is running on the test phone; sleep reliability and camera regressions remain under investigation. | [Linux 7.3 handset checkpoint](docs/status/LINUX-7.3-HANDSET.md), [current build status](docs/status/CURRENT-BUILD.md) and [boot menu](build/boot-menu/permanent/README.md) |
 
 Looking for something specific? Start with the checklist for **what has been tested and what remains**, the device status for **observed hardware behavior**, or the build status for **which artifacts are ready and their limitations**. Dated validation records contain the detailed evidence.
 

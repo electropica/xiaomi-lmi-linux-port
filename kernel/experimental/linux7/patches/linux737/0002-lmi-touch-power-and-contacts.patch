@@ -1,0 +1,175 @@
+--- a/drivers/input/touchscreen/edt-ft5x06.c
++++ b/drivers/input/touchscreen/edt-ft5x06.c
+@@ -113,6 +113,7 @@
+ 	u16 num_y;
+ 	struct regulator *vcc;
+ 	struct regulator *iovcc;
++	bool lmi_power_order;
+ 
+ 	struct gpio_desc *reset_gpio;
+ 	struct gpio_desc *wake_gpio;
+@@ -341,6 +342,9 @@
+ 					       x, y, true);
+ 	}
+ 
++	/* Match the vendor contact mask: release contacts absent from this frame. */
++	if (tsdata->lmi_power_order)
++		input_mt_drop_unused(tsdata->input);
+ 	input_mt_report_pointer_emulation(tsdata->input, true);
+ 	input_sync(tsdata->input);
+ 
+@@ -1109,10 +1113,27 @@
+ {
+ 	struct edt_ft5x06_ts_data *data = arg;
+ 
++	if (data->lmi_power_order)
++		gpiod_set_value_cansleep(data->reset_gpio, 1);
+ 	regulator_disable(data->vcc);
+ 	regulator_disable(data->iovcc);
+ }
+ 
++/* Experimental lmi board binding: GPIO72 main supply precedes ldoc1 IO.
++ * Keep every other supported board on the existing upstream sequence. */
++static int edt_ft5x06_lmi_power_on(struct edt_ft5x06_ts_data *data)
++{
++	int ret;
++
++	ret = regulator_enable(data->vcc);
++	if (ret)
++		return ret;
++	ret = regulator_enable(data->iovcc);
++	if (ret)
++		regulator_disable(data->vcc);
++	return ret;
++}
++
+ static int edt_ft5x06_ts_probe(struct i2c_client *client)
+ {
+ 	const struct i2c_device_id *id = i2c_client_get_device_id(client);
+@@ -1157,6 +1178,11 @@
+ 	}
+ 
+ 	tsdata->max_support_points = chip_data->max_support_points;
++	tsdata->lmi_power_order = device_property_match_string(&client->dev,
++				"compatible", "xiaomi,lmi-ft5452") >= 0;
++	/* lmi vendor firmware reports a complete snapshot of up to ten contacts. */
++	if (tsdata->lmi_power_order)
++		tsdata->max_support_points = 10;
+ 
+ 	tsdata->vcc = devm_regulator_get(&client->dev, "vcc");
+ 	if (IS_ERR(tsdata->vcc))
+@@ -1172,20 +1198,30 @@
+ 		return error;
+ 	}
+ 
+-	error = regulator_enable(tsdata->iovcc);
+-	if (error < 0) {
+-		dev_err(&client->dev, "failed to enable iovcc: %d\n", error);
+-		return error;
+-	}
++	if (tsdata->lmi_power_order) {
++		/* Assert physical reset before either power enable, as in vendor. */
++		tsdata->reset_gpio = devm_gpiod_get(&client->dev, "reset", GPIOD_OUT_HIGH);
++		if (IS_ERR(tsdata->reset_gpio))
++			return PTR_ERR(tsdata->reset_gpio);
++		error = edt_ft5x06_lmi_power_on(tsdata);
++		if (error)
++			return error;
++	} else {
++		error = regulator_enable(tsdata->iovcc);
++		if (error < 0) {
++			dev_err(&client->dev, "failed to enable iovcc: %d\n", error);
++			return error;
++		}
+ 
+-	/* Delay enabling VCC for > 10us (T_ivd) after IOVCC */
+-	usleep_range(10, 100);
++		/* Delay enabling VCC for > 10us (T_ivd) after IOVCC */
++		usleep_range(10, 100);
+ 
+-	error = regulator_enable(tsdata->vcc);
+-	if (error < 0) {
+-		dev_err(&client->dev, "failed to enable vcc: %d\n", error);
+-		regulator_disable(tsdata->iovcc);
+-		return error;
++		error = regulator_enable(tsdata->vcc);
++		if (error < 0) {
++			dev_err(&client->dev, "failed to enable vcc: %d\n", error);
++			regulator_disable(tsdata->iovcc);
++			return error;
++		}
+ 	}
+ 
+ 	error = devm_add_action_or_reset(&client->dev,
+@@ -1194,8 +1230,9 @@
+ 	if (error)
+ 		return error;
+ 
+-	tsdata->reset_gpio = devm_gpiod_get_optional(&client->dev,
+-						     "reset", GPIOD_OUT_HIGH);
++	if (!tsdata->lmi_power_order)
++		tsdata->reset_gpio = devm_gpiod_get_optional(&client->dev,
++							     "reset", GPIOD_OUT_HIGH);
+ 	if (IS_ERR(tsdata->reset_gpio)) {
+ 		error = PTR_ERR(tsdata->reset_gpio);
+ 		dev_err(&client->dev,
+@@ -1232,7 +1269,10 @@
+ 	}
+ 
+ 	if (tsdata->reset_gpio) {
+-		usleep_range(5000, 6000);
++		if (tsdata->lmi_power_order)
++			msleep(20);
++		else
++			usleep_range(5000, 6000);
+ 		gpiod_set_value_cansleep(tsdata->reset_gpio, 0);
+ 		msleep(300);
+ 	}
+@@ -1412,23 +1452,32 @@
+ 		gpiod_set_value_cansleep(reset_gpio, 1);
+ 		usleep_range(5000, 6000);
+ 
+-		ret = regulator_enable(tsdata->iovcc);
+-		if (ret) {
+-			dev_err(dev, "Failed to enable iovcc\n");
+-			return ret;
++		if (tsdata->lmi_power_order) {
++			ret = edt_ft5x06_lmi_power_on(tsdata);
++			if (ret)
++				return ret;
++		} else {
++			ret = regulator_enable(tsdata->iovcc);
++			if (ret) {
++				dev_err(dev, "Failed to enable iovcc\n");
++				return ret;
++			}
++
++			/* Delay enabling VCC for > 10us (T_ivd) after IOVCC */
++			usleep_range(10, 100);
++
++			ret = regulator_enable(tsdata->vcc);
++			if (ret) {
++				dev_err(dev, "Failed to enable vcc\n");
++				regulator_disable(tsdata->iovcc);
++				return ret;
++			}
+ 		}
+ 
+-		/* Delay enabling VCC for > 10us (T_ivd) after IOVCC */
+-		usleep_range(10, 100);
+-
+-		ret = regulator_enable(tsdata->vcc);
+-		if (ret) {
+-			dev_err(dev, "Failed to enable vcc\n");
+-			regulator_disable(tsdata->iovcc);
+-			return ret;
+-		}
+-
+-		usleep_range(1000, 2000);
++		if (tsdata->lmi_power_order)
++			msleep(20);
++		else
++			usleep_range(1000, 2000);
+ 		gpiod_set_value_cansleep(reset_gpio, 0);
+ 		msleep(300);
+ 
