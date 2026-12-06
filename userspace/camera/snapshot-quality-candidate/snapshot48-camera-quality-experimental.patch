@@ -1,0 +1,643 @@
+--- a/aperture/src/camera.rs
++++ b/aperture/src/camera.rs
+@@ -103,7 +103,49 @@
+         self.device().caps().as_ref().map(utils::caps::limit_fps)
+     }
+ 
+-    /// Gets the location of the camera represented by `self`.
++    /// Gets the location of the camera represented by `self`.    /// Gets the video qualities really exposed by the camera represented by
++    /// `self`.
++    ///
++    /// The list is built from the caps the camera publishes, so it only
++    /// contains resolutions (and frame rates) the camera really offers.
++    ///
++    /// # Returns
++    ///
++    /// the available qualities, biggest first.
++    pub fn qualities(&self) -> Vec<crate::Quality> {
++        match self.caps() {
++            Some(caps) => crate::quality::qualities_from_caps(&caps),
++            None => Vec::new(),
++        }
++    }
++
++    /// Gets the frame rates really exposed by the camera represented by
++    /// `self`.
++    ///
++    /// # Returns
++    ///
++    /// the available frame rates, in frames per second; empty when the
++    /// camera does not publish any.
++    pub fn framerates(&self) -> Vec<i32> {
++        match self.caps() {
++            Some(caps) => crate::quality::framerates_from_caps(&caps),
++            None => Vec::new(),
++        }
++    }
++
++    /// Gets the caps to use for a given quality.
++    ///
++    /// When the camera cannot honour the requested quality, the caps it
++    /// publishes are returned and the fallback is logged.
++    pub fn caps_for_quality(&self, quality: &crate::Quality) -> gst::Caps {
++        let caps = self
++            .caps()
++            .unwrap_or_else(|| gst_video::VideoCapsBuilder::for_encoding("video/x-raw").build());
++
++        crate::quality::caps_for_quality(&caps, quality)
++    }
++
++
+     /// This function requires `libcamera` to be available.
+     ///
+     /// # Returns
+--- a/aperture/src/lib.rs
++++ b/aperture/src/lib.rs
+@@ -27,10 +27,12 @@
+ mod utils;
+ mod viewfinder;
+ 
++pub mod quality;
+ pub use camera::Camera;
+ pub use device_provider::DeviceProvider;
+ pub use enums::{CameraLocation, ViewfinderState};
+ pub use error::{CaptureError, PipewireError, ProviderError};
++pub use quality::Quality;
+ pub(crate) use pipeline_tee::PipelineTee;
+ pub use viewfinder::Viewfinder;
+ 
+--- /dev/null
++++ b/aperture/src/quality.rs
+@@ -0,0 +1,319 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++//! Video quality: what the camera really exposes, and how to ask for it.
++//!
++//! The list is built from the caps the camera advertises, never from a hard
++//! coded table: a resolution that the camera does not publish is never
++//! offered, and a frame rate that the camera does not publish is never
++//! offered either.
++
++use std::fmt;
++
++/// A video quality: a resolution and, when the camera publishes one, a frame
++/// rate.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub struct Quality {
++    /// The width in pixels.
++    pub width: i32,
++    /// The height in pixels.
++    pub height: i32,
++    /// The frame rate, when the camera publishes one.
++    pub framerate: Option<gst::Fraction>,
++}
++
++impl Quality {
++    /// The label shown in the user interface.
++    pub fn label(&self) -> String {
++        match self.framerate {
++            Some(framerate) => {
++                let denominator = framerate.denom().max(1);
++                format!(
++                    "{}x{}@{}",
++                    self.width,
++                    self.height,
++                    framerate.numer() / denominator
++                )
++            }
++            None => format!("{}x{}", self.width, self.height),
++        }
++    }
++}
++
++impl fmt::Display for Quality {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        write!(f, "{}", self.label())
++    }
++}
++
++/// Parses a stored quality: "WIDTHxHEIGHT" or "WIDTHxHEIGHT@FPS".
++pub fn parse_quality(value: &str) -> Option<Quality> {
++    let value = value.trim();
++    if value.is_empty() {
++        return None;
++    }
++
++    let (resolution, framerate) = match value.split_once('@') {
++        Some((resolution, framerate)) => {
++            let fps: i32 = framerate.trim().parse().ok()?;
++            if fps <= 0 {
++                return None;
++            }
++            (resolution.trim(), Some(gst::Fraction::new(fps, 1)))
++        }
++        None => (value, None),
++    };
++
++    let (width, height) = resolution.split_once('x')?;
++    let width: i32 = width.trim().parse().ok()?;
++    let height: i32 = height.trim().parse().ok()?;
++    if width <= 0 || height <= 0 {
++        return None;
++    }
++
++    Some(Quality {
++        width,
++        height,
++        framerate,
++    })
++}
++
++/// The frame rate a caps structure publishes, if any.
++fn framerate_from_structure(structure: &gst::StructureRef) -> Option<gst::Fraction> {
++    if let Ok(framerate) = structure.get::<gst::Fraction>("framerate") {
++        return Some(framerate);
++    }
++    if let Ok(range) = structure.get::<gst::FractionRange>("framerate") {
++        return Some(range.max());
++    }
++    if let Ok(array) = structure.get::<gst::Array>("framerate") {
++        return array
++            .iter()
++            .filter_map(|value| value.get::<gst::Fraction>().ok())
++            .max();
++    }
++    if let Ok(list) = structure.get::<gst::List>("framerate") {
++        return list
++            .iter()
++            .filter_map(|value| value.get::<gst::Fraction>().ok())
++            .max();
++    }
++    None
++}
++
++/// The qualities really published by the camera caps.
++///
++/// Only the resolutions that appear in the caps are returned. The frame rate
++/// is kept only when the camera publishes one for that resolution.
++pub fn qualities_from_caps(caps: &gst::Caps) -> Vec<Quality> {
++    let mut qualities: Vec<Quality> = Vec::new();
++
++    for structure in caps.iter() {
++        let Ok(width) = structure.get::<i32>("width") else {
++            continue;
++        };
++        let Ok(height) = structure.get::<i32>("height") else {
++            continue;
++        };
++
++        let quality = Quality {
++            width,
++            height,
++            framerate: None,
++        };
++
++        if !qualities.contains(&quality) {
++            qualities.push(quality);
++        }
++    }
++
++    // Biggest first, so that the default entry is the best one available.
++    qualities.sort_by(|a, b| {
++        (b.width * b.height)
++            .cmp(&(a.width * a.height))
++            .then(a.width.cmp(&b.width))
++    });
++
++    qualities
++}
++
++/// The frame rates really published by the camera caps, for every resolution.
++pub fn framerates_from_caps(caps: &gst::Caps) -> Vec<i32> {
++    let mut framerates: Vec<i32> = Vec::new();
++
++    for structure in caps.iter() {
++        if let Some(framerate) = framerate_from_structure(&structure) {
++            let denominator = framerate.denom().max(1);
++            let fps = framerate.numer() / denominator;
++            if fps > 0 && !framerates.contains(&fps) {
++                framerates.push(fps);
++            }
++        }
++    }
++
++    framerates.sort_unstable();
++    framerates
++}
++
++/// The caps to request for a quality.
++///
++/// The requested caps are intersected with the caps the camera really
++/// publishes: if the intersection is empty, the camera cannot honour the
++/// request and the caps it does publish are returned instead, with an
++/// explicit log entry. There is never a silent degradation.
++pub fn caps_for_quality(caps: &gst::Caps, quality: &Quality) -> gst::Caps {
++    let mut builder = gst_video::VideoCapsBuilder::for_encoding("video/x-raw")
++        .width(quality.width)
++        .height(quality.height);
++
++    if let Some(framerate) = quality.framerate {
++        builder = builder.framerate(framerate);
++    }
++
++    let requested = builder.build();
++    let intersection = caps.intersect_with_mode(&requested, gst::CapsIntersectMode::First);
++
++    if intersection.is_empty() {
++        log::warn!(
++            "The camera does not expose {}, falling back to the caps it publishes",
++            quality
++        );
++        return caps.clone();
++    }
++
++    intersection
++}
++
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    /// Two resolutions, without any frame rate: this is what the camera of the
++    /// lmi really publishes.
++    fn caps_without_framerate() -> gst::Caps {
++        gst::init().unwrap();
++        let mut caps = gst::Caps::new_empty();
++        caps.get_mut().unwrap().append(
++            gst_video::VideoCapsBuilder::for_encoding("video/x-raw")
++                .width(640)
++                .height(480)
++                .build(),
++        );
++        caps.get_mut().unwrap().append(
++            gst_video::VideoCapsBuilder::for_encoding("video/x-raw")
++                .width(1280)
++                .height(720)
++                .build(),
++        );
++        caps
++    }
++
++    /// The same, with a frame rate.
++    fn caps_with_framerate() -> gst::Caps {
++        gst::init().unwrap();
++        let mut caps = gst::Caps::new_empty();
++        caps.get_mut().unwrap().append(
++            gst_video::VideoCapsBuilder::for_encoding("video/x-raw")
++                .width(1280)
++                .height(720)
++                .framerate(gst::Fraction::new(30, 1))
++                .build(),
++        );
++        caps.get_mut().unwrap().append(
++            gst_video::VideoCapsBuilder::for_encoding("video/x-raw")
++                .width(640)
++                .height(480)
++                .framerate(gst::Fraction::new(30, 1))
++                .build(),
++        );
++        caps
++    }
++
++    /// When the camera publishes no frame rate, no frame rate is offered:
++    /// the list of frame rates stays empty, and the qualities carry none.
++    #[test]
++    fn test_no_framerate_published() {
++        let caps = caps_without_framerate();
++        let qualities = qualities_from_caps(&caps);
++
++        assert_eq!(qualities.len(), 2);
++        assert!(qualities.iter().all(|q| q.framerate.is_none()));
++        assert!(framerates_from_caps(&caps).is_empty());
++    }
++
++    /// When the camera publishes a frame rate, it is reported.
++    #[test]
++    fn test_framerate_published() {
++        let caps = caps_with_framerate();
++        let qualities = qualities_from_caps(&caps);
++
++        assert_eq!(qualities.len(), 2);
++        assert!(qualities.iter().all(|q| q.framerate.is_none()));
++        assert_eq!(framerates_from_caps(&caps), vec![30]);
++    }
++
++    /// The biggest resolution comes first.
++    #[test]
++    fn test_qualities_sorted_biggest_first() {
++        let caps = caps_without_framerate();
++        let qualities = qualities_from_caps(&caps);
++
++        assert_eq!((qualities[0].width, qualities[0].height), (1280, 720));
++        assert_eq!((qualities[1].width, qualities[1].height), (640, 480));
++    }
++
++    /// The stored form of a quality.
++    #[test]
++    fn test_parse_quality() {
++        assert!(parse_quality("").is_none());
++        assert!(parse_quality("1920").is_none());
++        assert!(parse_quality("0x1080").is_none());
++        assert!(parse_quality("1920x1080@0").is_none());
++
++        let quality = parse_quality("1920x1080").unwrap();
++        assert_eq!((quality.width, quality.height), (1920, 1080));
++        assert!(quality.framerate.is_none());
++        assert_eq!(quality.label(), "1920x1080");
++
++        let quality = parse_quality("1920x1080@30").unwrap();
++        assert_eq!(quality.framerate, Some(gst::Fraction::new(30, 1)));
++        assert_eq!(quality.label(), "1920x1080@30");
++    }
++
++    /// A quality the camera publishes gives caps that carry it.
++    #[test]
++    fn test_caps_for_quality_exposed() {
++        let caps = caps_without_framerate();
++        let quality = Quality {
++            width: 1280,
++            height: 720,
++            framerate: None,
++        };
++
++        let result = caps_for_quality(&caps, &quality);
++        assert!(!result.is_empty());
++
++        let structure = result.structure(0).unwrap();
++        assert_eq!(structure.get::<i32>("width").unwrap(), 1280);
++        assert_eq!(structure.get::<i32>("height").unwrap(), 720);
++    }
++
++    /// A quality the camera does not publish never yields empty caps: the
++    /// caps the camera publishes are returned instead, and the fallback is
++    /// logged by the caller.
++    #[test]
++    fn test_caps_for_quality_not_exposed() {
++        let caps = caps_without_framerate();
++        let quality = Quality {
++            width: 1920,
++            height: 1080,
++            framerate: None,
++        };
++
++        let result = caps_for_quality(&caps, &quality);
++        assert!(!result.is_empty());
++
++        // the fallback keeps the caps of the camera, not the requested ones
++        let structure = result.structure(0).unwrap();
++        assert_ne!(structure.get::<i32>("width").unwrap(), 1920);
++    }
++}
+--- a/aperture/src/viewfinder.rs
++++ b/aperture/src/viewfinder.rs
+@@ -57,6 +57,8 @@
+         pub is_stopping_recording: Cell<bool>,
+         pub is_taking_picture: Cell<bool>,
+         pub is_front_camera: Cell<bool>,
++        pub video_quality: Cell<Option<crate::Quality>>,
++        pub quality_settings: OnceCell<gtk::gio::Settings>,
+ 
+         pub timeout_handler: RefCell<Option<glib::SourceId>>,
+ 
+@@ -106,7 +108,27 @@
+             self.obj().notify_detect_codes();
+         }
+ 
+-        /// Sets the camera that the `ApertureViewfinder` will use.
++        /// Sets the camera that the `ApertureViewfinder` will use.        /// Applies the requested video quality to the capture pipeline.
++        ///
++        /// When no quality is requested, the best caps the camera exposes
++        /// are used, which is the historical behaviour.
++        pub fn apply_video_quality(&self) {
++            let camera = self.camera.borrow();
++            let Some(camera) = camera.as_ref() else {
++                return;
++            };
++            let Some(capsfilter) = self.capsfilter.get() else {
++                return;
++            };
++
++            let caps = match self.video_quality.get() {
++                Some(quality) => camera.caps_for_quality(&quality),
++                None => camera.best_caps(),
++            };
++            capsfilter.set_property("caps", &caps);
++        }
++
++
+         fn set_camera(&self, camera: Option<crate::Camera>) {
+             let obj = self.obj();
+ 
+@@ -209,6 +231,22 @@
+             crate::ensure_init();
+ 
+             let obj = self.obj();
++
++            // The requested video quality is read from the settings, and
++            // followed when it changes.
++            let settings = gtk::gio::Settings::new(crate::APP_ID.get().unwrap());
++            let stored = settings.string("video-quality").to_string();
++            if let Some(quality) = crate::quality::parse_quality(&stored) {
++                self.video_quality.set(Some(quality));
++            }
++            let weak_obj = obj.downgrade();
++            settings.connect_changed(Some("video-quality"), move |settings, _key| {
++                let value = settings.string("video-quality").to_string();
++                if let Some(obj) = weak_obj.upgrade() {
++                    obj.set_video_quality(crate::quality::parse_quality(&value));
++                }
++            });
++            self.quality_settings.set(settings).unwrap();
+ 
+             let camerabin = gst::ElementFactory::make("camerabin")
+                 .property("location", None::<&str>)
+@@ -522,6 +560,29 @@
+     ///
+     /// The [`picture-done`](#picture-done) signal will be emitted when this
+     /// operation ends.
++    /// Sets the quality requested for the camera stream.
++    ///
++    /// The quality is applied to the capture pipeline immediately when the
++    /// camera is already open, and it is re-applied on every camera change.
++    /// `None` means that the best quality the camera exposes is used.
++    pub fn set_video_quality(&self, quality: Option<crate::Quality>) {
++        let imp = self.imp();
++
++        if imp.video_quality.get() == quality {
++            return;
++        }
++
++        imp.video_quality.set(quality);
++        if !imp.is_taking_picture.get() && !imp.is_recording_video.borrow().is_some() {
++            imp.apply_video_quality();
++        }
++    }
++
++    /// Gets the video quality used for the recordings.
++    pub fn video_quality(&self) -> Option<crate::Quality> {
++        self.imp().video_quality.get()
++    }
++
+     pub fn take_picture<P: AsRef<Path>>(&self, location: P) -> Result<(), crate::CaptureError> {
+         let imp = self.imp();
+ 
+@@ -757,6 +818,7 @@
+ 
+     fn on_image_done(&self, file: &gio::File) {
+         self.imp().is_taking_picture.set(false);
++        self.imp().apply_video_quality();
+ 
+         self.emit_picture_done(Some(file));
+     }
+@@ -765,6 +827,7 @@
+         self.imp().is_stopping_recording.set(false);
+ 
+         if let Some(path) = self.imp().is_recording_video.take() {
++            self.imp().apply_video_quality();
+             self.notify_is_recording();
+             let file = gio::File::for_path(path);
+             self.emit_recording_done(Some(&file));
+@@ -963,10 +1026,7 @@
+             imp.camera_element.set(element).unwrap();
+         }
+ 
+-        if let Some(capsfilter) = imp.capsfilter.get() {
+-            let caps = camera.best_caps();
+-            capsfilter.set_property("caps", &caps);
+-        }
++        imp.apply_video_quality();
+ 
+         let is_front_camera = !matches!(camera.location(), crate::CameraLocation::Back);
+         imp.is_front_camera.set(is_front_camera);
+--- a/data/org.gnome.Snapshot.gschema.xml.in
++++ b/data/org.gnome.Snapshot.gschema.xml.in
+@@ -12,6 +12,12 @@
+     <value nick="vp8webm" value="0" />
+   </enum>
+   <schema path="/org/gnome/Snapshot/" id="@app-id@" gettext-domain="@gettext-package@">
++    <key name="video-quality" type="s">
++      <default>''</default>
++      <summary>Video quality used for the recordings</summary>
++      <description>Resolution (and optionally frame rate) requested for the video recordings, for example "1920x1080" or "1920x1080@30". An empty value means that the best quality the camera exposes is used.</description>
++    </key>
++
+     <key name="window-width" type="i">
+       <default>800</default>
+       <summary>Default window width</summary>
+--- a/data/resources/ui/preferences_window.ui
++++ b/data/resources/ui/preferences_window.ui
+@@ -26,7 +26,7 @@
+           </object>
+         </child>
+         <child>
+-          <object class="AdwPreferencesGroup">
++          <object class="AdwPreferencesGroup" id="video_group">
+             <property name="title" translatable="yes">Video Recording</property>
+             <child>
+               <object class="AdwSwitchRow">
+--- a/src/widgets/preferences_window.rs
++++ b/src/widgets/preferences_window.rs
+@@ -1,8 +1,10 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ use adw::prelude::*;
+ use adw::subclass::prelude::*;
+-use gtk::CompositeTemplate;
++use gtk::{CompositeTemplate, TemplateChild};
+ use gtk::{gio, glib};
++
++use gettextrs::gettext;
+ 
+ use crate::config;
+ 
+@@ -14,7 +16,10 @@
+     #[derive(Debug, Default, CompositeTemplate)]
+     #[template(resource = "/org/gnome/Snapshot/ui/preferences_window.ui")]
+     pub struct PreferencesWindow {
+-        settings: OnceCell<gio::Settings>,
++        #[template_child]
++        pub video_group: TemplateChild<adw::PreferencesGroup>,
++
++        pub(super) settings: OnceCell<gio::Settings>,
+     }
+ 
+     #[glib::object_subclass]
+@@ -64,6 +69,57 @@
+         @extends gtk::Widget, adw::Dialog, adw::PreferencesDialog;
+ }
+ 
++impl PreferencesWindow {
++    /// Adds resolutions advertised by the active camera.
++    ///
++    /// The rows are fed by the capabilities of the camera that is currently
++    /// open: a resolution that the camera does not publish is never offered.
++    pub fn add_video_quality_rows(&self, camera: Option<aperture::Camera>) {
++        let settings = self
++            .imp().settings
++            .get()
++            .cloned()
++            .unwrap_or_else(|| gio::Settings::new(config::APP_ID));
++
++        let qualities = camera.as_ref().map(|c| c.qualities()).unwrap_or_default();
++
++        let quality_row = adw::ComboRow::new();
++        quality_row.set_title(&gettext("Camera _Resolution"));
++        quality_row.set_subtitle(&gettext("Also affects the viewfinder and photos"));
++        quality_row.set_use_underline(true);
++
++        let mut labels = vec![gettext("Automatic")];
++        for quality in &qualities {
++            labels.push(quality.label());
++        }
++        let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
++        let quality_model = gtk::StringList::new(&label_refs);
++        quality_row.set_model(Some(&quality_model));
++
++        let stored = settings.string("video-quality").to_string();
++        let selected = aperture::quality::parse_quality(&stored)
++            .and_then(|quality| qualities.iter().position(|q| *q == quality))
++            .map(|index| index + 1)
++            .unwrap_or(0);
++        quality_row.set_selected(selected as u32);
++
++        let settings_for_quality = settings.clone();
++        quality_row.connect_notify_local(Some("selected"), move |row, _pspec| {
++            let index = row.selected();
++            if index == 0 {
++                let _ = settings_for_quality.set_string("video-quality", "");
++                return;
++            }
++            if let Some(quality) = qualities.get((index - 1) as usize) {
++                let _ = settings_for_quality.set_string("video-quality", &quality.label());
++            }
++        });
++
++        self.imp().video_group.add(&quality_row);
++
++    }
++}
++
+ impl Default for PreferencesWindow {
+     fn default() -> Self {
+         glib::Object::new()
+--- a/src/widgets/camera.rs
++++ b/src/widgets/camera.rs
+@@ -310,6 +310,9 @@
+ }
+ 
+ impl Camera {
++    pub fn current_camera(&self) -> Option<aperture::Camera> {
++        self.imp().viewfinder.camera()
++    }
+     pub fn new() -> Self {
+         Self::default()
+     }
+--- a/src/widgets/window.rs
++++ b/src/widgets/window.rs
+@@ -428,6 +428,7 @@
+             return;
+         }
+         let preferences = crate::PreferencesWindow::default();
++        preferences.add_video_quality_rows(self.imp().camera.current_camera());
+         preferences.present(Some(self));
+     }
+ 

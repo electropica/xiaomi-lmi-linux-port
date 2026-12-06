@@ -1,0 +1,19 @@
+--- a/src/widgets/window.rs
++++ b/src/widgets/window.rs
+@@ -218,8 +218,15 @@
+                 log::warn!("Failed to save window state, {err:?}");
+             }
+ 
+-            // Pass close request on to the parent
+-            self.parent_close_request()
++            // A supervised pop-up must not depend on a lingering process.
++            // Respect a parent's refusal to close, then terminate the app.
++            let result = self.parent_close_request();
++            if matches!(result, glib::Propagation::Proceed) {
++                if let Some(app) = window.application() {
++                    app.quit();
++                }
++            }
++            result
+         }
+     }
