@@ -28,8 +28,8 @@ Une réussite sous une image temporaire ne prouve pas qu’elle est installée d
 | [`docs/status/`](status/) | États et bilans ; certains fichiers détaillés contiennent aussi des jalons historiques. |
 | [`docs/validation/`](validation/) | Comptes rendus d’essais datés, avec leurs conditions et limites. |
 | [`kernel/`](../kernel/) | Correctifs, configurations et diagnostics du noyau. |
-| [`userspace/`](../userspace/) | Interface, applications, caméra, audio, réseau et gestion d’énergie. |
-| [`build/`](../build/) | Recettes et notes de construction ou de démarrage ; vérifier le noyau visé avant utilisation. |
+| [`userspace/`](../userspace/README.md) | Interface, applications, caméra, audio, réseau et gestion d’énergie. |
+| [`build/`](../build/README.md) | Recettes et notes de construction ou de démarrage ; vérifier le noyau visé avant utilisation. |
 | [`historical/`](../historical/) | Travaux anciens conservés pour référence. |
 
 Les journaux, recettes et validations détaillées décrivent souvent un moment précis du projet. En cas de contradiction, vérifiez la date, le noyau et l’image concernés, puis revenez à l’accueil et à la checklist.

@@ -1,3 +1,13 @@
+# Caméras : état et historique
+
+La caméra arrière a produit des images, mais l’aperçu peut devenir noir et certaines photos sont déformées. La caméra avant a fourni une image reconnaissable et le mécanisme pop-up a effectué un cycle sous supervision ; la qualité d’image et la commande automatique restent à fiabiliser.
+
+- [Essai du capteur avant et du mécanisme](../../docs/validation/lmi-front-camera-motor-image-2026-12-06.md).
+- [Correctifs expérimentaux de l’application](snapshot-quality-candidate/README.md).
+- [État du téléphone sous Linux 7.3](../../docs/status/LINUX-7.3-HANDSET.md).
+
+Les sections datées ci-dessous sont des comptes rendus historiques. Leurs expressions « current kernel » désignent le noyau utilisé à la date de chaque essai, pas nécessairement celui du téléphone aujourd’hui.
+
 ## Camera launcher in V4L2 mode — 2026-10-28
 
 The launcher owns the camera for the whole life of the application, and it now

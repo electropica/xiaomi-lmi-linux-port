@@ -25,7 +25,9 @@ Ces observations montrent une baisse nette de la décharge estimée dans plusieu
 
 Sources locales : `work/day-sleep-20261201/RESULTATS-JOURNEE-20261203.md`, `work/day-sleep-20261201/COMPARAISON-VEILLE-737-20261205.md`, `work/day-sleep-20261201/results-night-baseline-20261206/` et `work/day-sleep-20261201/results-day-baseline-20261207/` (captures privées, hors dépôt public).
 
-## Essais réalisés
+## Historique des essais réalisés avant la mise à jour 7.3
+
+Ces lignes conservent les résultats obtenus sur les configurations de l’époque. Elles ne constituent pas une validation du noyau 7.3.
 
 | État | Test et date | Build pour ce test | Résultat et amélioration constatée | À refaire ? |
 |---|---|---|---|---|
@@ -74,7 +76,7 @@ Cette liste ne prétend pas compter tous les essais historiques : compléter dat
 | Réveils RTC | Après modification du noyau, du RTC ou des règles de réveil | Vérifier les bornes, le nombre de réveils et l'absence d'allumage intempestif. |
 | Forçage PCIe global / retrait du pilote | Non à l'identique | Réexaminer seulement avec un correctif ciblé et un plan de récupération ; les anciens essais ont produit des incidents. |
 
-## Dernière campagne analysée
+## Détail historique : campagne du 3 décembre
 
 | État | Test du 3 décembre | Build | Résultat |
 |---|---|---|---|

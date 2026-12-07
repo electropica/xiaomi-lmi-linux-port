@@ -1,5 +1,7 @@
 # lmi application integration
 
+> **Pour s’orienter :** cette page conserve des correctifs et observations liés à plusieurs versions du système. Une mention « enabled » ou « validated » ci-dessous ne garantit pas sa présence ou son fonctionnement sur le build 7.3 actuel. Voir [l’accueil du projet](../../README.md) et le [guide](../../docs/GUIDE.md).
+
 Application fixes are maintained on the `developpement` branch. Most changes
 are launch wrappers, dependencies or session preferences; they are not forks
 of the upstream applications. The original system binaries remain in use.

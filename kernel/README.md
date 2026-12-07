@@ -1,4 +1,15 @@
-# Kernel DV43 provenance
+# Noyau : où trouver les informations
+
+Le téléphone de test utilise Linux **7.3.7**. La construction complète de l’image à partir des sources reste à documenter et vérifier. Les configurations et correctifs présents ici ne constituent pas à eux seuls une image prête à flasher.
+
+- [État du port 7.3](../docs/status/LINUX-7.3-PORT.md) : avancées et limites de provenance.
+- [Travaux expérimentaux Linux 7](experimental/linux7/README.md) : correctifs et observations, dont de nombreux essais 7.2 historiques.
+- [Diagnostics batterie et veille](diagnostics/power/README.md) : traces et essais détaillés.
+- [Guide du dépôt](../docs/GUIDE.md) : aide à la lecture des résultats.
+
+La section ci-dessous décrit la provenance **historique du noyau D-v43 / 4.19**. Elle ne décrit pas le noyau 7.3 actuel.
+
+## Historique : provenance du noyau D-v43
 
 Upstream repository:
 
