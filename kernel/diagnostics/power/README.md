@@ -1,5 +1,17 @@
 # Power diagnostics and decision summary
 
+## Lire ce dossier
+
+Cette page rassemble de nombreux journaux techniques historiques. Pour les résultats et prochaines pistes, commencez par la [checklist batterie](../../../docs/status/BATTERIE-CHECKLIST-2026-12-03.md).
+
+- **Téléphone actuel :** Linux 7.3.7 ; voir [son état](../../../docs/status/LINUX-7.3-HANDSET.md).
+- **Résultats récents :** la décharge estimée est inférieure à plusieurs relevés sous 7.2 ; la cause du gain n’est pas encore identifiée.
+- **Limite :** les chiffres issus de la jauge ne sont pas des mesures électriques calibrées.
+
+Les sections datées ci-dessous décrivent les conditions de leur propre essai. Les mots « current » ou « latest » dans ces archives ne désignent pas nécessairement l’état actuel.
+
+## Archives détaillées
+
 ## Short automatic-suspend control after homedrag7 — 2026-10-18
 
 An attended control with the installed homedrag7/qualified Phoc stack used a

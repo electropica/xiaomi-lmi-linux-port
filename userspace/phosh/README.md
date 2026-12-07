@@ -1,5 +1,7 @@
 # Mobian M1 Phosh image
 
+> **Contexte :** ce document conserve l’histoire des interfaces et de la recette M1. Les indications « current » et les résultats des anciennes versions doivent être replacés dans leur date et leur build. Pour l’état général, voir [l’accueil](../../README.md) et le [guide](../../docs/GUIDE.md).
+
 Home drag/drop now works with Phoc lmishelldnd1. The
 [homedrag3 follow-up](home-drag-candidate/README.md) prepares shortcut removal,
 compact labels and direct lateral reorder; its operator package build and
