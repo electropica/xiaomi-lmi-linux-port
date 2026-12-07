@@ -1,0 +1,35 @@
+# Guide du dépôt
+
+Ce guide aide à trouver une information sans lire tout l’historique. Pour une vue rapide des fonctions du téléphone, commencez par [l’accueil](../README.md).
+
+## Je veux savoir…
+
+| Question | Où regarder |
+|---|---|
+| Que fait le téléphone aujourd’hui ? | [Accueil](../README.md), puis [état Linux 7.3](status/LINUX-7.3-HANDSET.md) pour les observations détaillées. |
+| Quels essais batterie ont été faits ? | [Checklist batterie](status/BATTERIE-CHECKLIST-2026-12-03.md) : résultats récents en premier, ancien historique plus bas. |
+| Où en est la caméra avant ? | [Essai du capteur et du moteur](validation/lmi-front-camera-motor-image-2026-12-06.md). |
+| Puis-je reconstruire et installer l’image ? | [État du port 7.3](status/LINUX-7.3-PORT.md). La chaîne complète n’est pas encore confirmée reproductible. |
+| Comment sont organisés les fichiers ? | [Architecture technique](architecture/ARCHITECTURE.md). |
+
+## Comment lire les résultats
+
+- **Observé** : un fonctionnement ou un événement a été constaté dans les conditions indiquées.
+- **Estimé** : une valeur est calculée à partir d’une jauge ou d’un modèle ; ce n’est pas forcément une mesure électrique indépendante.
+- **Candidat** ou **expérimental** : travail préparé ou testé partiellement, sans garantie d’installation ni de fonctionnement général.
+- **Historique** : résultat conservé pour comprendre les essais précédents. Un test sous Linux 7.2 ou 4.19 ne valide pas Linux 7.3.
+
+Une réussite sous une image temporaire ne prouve pas qu’elle est installée définitivement. De même, un échec ancien ne prouve pas que le problème persiste sur le noyau actuel.
+
+## Les dossiers principaux
+
+| Dossier | Contenu |
+|---|---|
+| [`docs/status/`](status/) | États et bilans ; certains fichiers détaillés contiennent aussi des jalons historiques. |
+| [`docs/validation/`](validation/) | Comptes rendus d’essais datés, avec leurs conditions et limites. |
+| [`kernel/`](../kernel/) | Correctifs, configurations et diagnostics du noyau. |
+| [`userspace/`](../userspace/) | Interface, applications, caméra, audio, réseau et gestion d’énergie. |
+| [`build/`](../build/) | Recettes et notes de construction ou de démarrage ; vérifier le noyau visé avant utilisation. |
+| [`historical/`](../historical/) | Travaux anciens conservés pour référence. |
+
+Les journaux, recettes et validations détaillées décrivent souvent un moment précis du projet. En cas de contradiction, vérifiez la date, le noyau et l’image concernés, puis revenez à l’accueil et à la checklist.

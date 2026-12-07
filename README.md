@@ -32,6 +32,7 @@ Ces observations ne garantissent pas que chaque fonction marche sur tous les bui
 | Les sources et correctifs noyau | [Développement du noyau](kernel/experimental/linux7/README.md) |
 | Le menu de démarrage et le retour arrière | [Menu de démarrage](build/boot-menu/permanent/README.md) |
 | L’organisation du projet | [Architecture](docs/architecture/ARCHITECTURE.md) |
+| Les dossiers, les termes et les documents historiques | [Guide du dépôt](docs/GUIDE.md) |
 
 ## Anciens noyaux et anciens essais
 

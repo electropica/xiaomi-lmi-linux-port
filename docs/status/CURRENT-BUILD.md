@@ -1,3 +1,7 @@
+# Builds : historique et repères
+
+**Le téléphone est passé à Linux 7.3.7.** Cette page conserve principalement des états et recettes plus anciens : ils ne décrivent pas forcément le build en service. Commencer par [l’accueil](../../README.md), [l’état 7.3](LINUX-7.3-HANDSET.md) et [l’état de la recette 7.3](LINUX-7.3-PORT.md).
+
 ## Reconstructed kernel and RTC loader — 27–28 November 2026
 
 Menu image `1426e2e8…` was written to `boot` with a Fastboot success response;

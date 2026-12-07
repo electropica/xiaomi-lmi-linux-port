@@ -1,5 +1,7 @@
 # lmi Linux7 experimental checkpoint
 
+> **Repère :** ce document conserve des essais et recettes Linux 7 historiques, dont 7.2.12. Le téléphone est passé à 7.3.7 ; consultez [l’état du port 7.3](../../../docs/status/LINUX-7.3-PORT.md) avant d’utiliser ces indications.
+
 This branch isolates the7.2.12 bring-up from the working downstream4.19 system.
 The operator temporarily booted a RAM observer and recovered its live USB log.
 TLMM GPIO exclusions28-31/40-43 were required to cross the earlier binding
@@ -60,7 +62,7 @@ The check was designed around the transport. The handset is only reachable over
 the USB RNDIS link, so the collector runs on the device, waits for the cable to
 disappear and writes its capture there. The unplugged capture is armed and
 pending. Charging, endurance and suspend remain unqualified on this kernel.
-See the [validation record](../../../docs/validation/lmi-linux7-unplugged-battery-check-2026-10-28.md).
+The associated validation record is not present at its former repository path.
 
 ## Rear camera sensor binding prepared — October 28, 2026
 

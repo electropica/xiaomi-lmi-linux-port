@@ -1,3 +1,7 @@
+# État du téléphone : archives
+
+**Cette page rassemble surtout des observations anciennes.** Le téléphone est passé à Linux 7.3.7 ; voir [l’accueil](../../README.md), [l’état 7.3](LINUX-7.3-HANDSET.md) et la [checklist batterie](BATTERIE-CHECKLIST-2026-12-03.md) avant d’interpréter les résultats ci-dessous.
+
 ## RTC wake observation — 24 November 2026
 
 A temporary RTC module has supported a guarded 90-second wake, three short

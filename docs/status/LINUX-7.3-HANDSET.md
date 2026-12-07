@@ -2,6 +2,8 @@
 
 The experimental Linux 7.3.7 menu has been installed persistently on the test device. Its source provenance and build inputs are not yet a complete, independently reproducible recipe; do not treat these patches or the image as a general release.
 
+**Lecture rapide :** l’écran, le tactile, le Wi-Fi et le son ont fonctionné ; la caméra arrière reste intermittente. La caméra avant et son mécanisme ont été essayés sous supervision avec une image reconnaissable. La veille RTC fonctionne lors des essais, mais un ancien blocage prolongé n’est pas expliqué. Voir [l’accueil](../../README.md) et la [checklist batterie](BATTERIE-CHECKLIST-2026-12-03.md) pour les résultats récents ; les détails ci-dessous correspondent aux observations initiales de ce document.
+
 ## Observed on the device
 
 - The display, touchscreen and Wi-Fi work. Touch required both the board GPI execution-environment offset and the previously used lmi-specific touchscreen power sequence and contact handling. The Wi-Fi reprobe helper was adjusted for 7.3.7.
