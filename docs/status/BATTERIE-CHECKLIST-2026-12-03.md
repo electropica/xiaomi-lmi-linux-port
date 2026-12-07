@@ -1,6 +1,29 @@
 # Batterie : essais réalisés et prochaines pistes
 
-État au 3 décembre 2026. Inventaire des archives accessibles, pas garantie que tous les essais historiques aient été retrouvés. Une case cochée signifie « essai réalisé », pas « problème résolu ». Les résultats sur appareil, les estimations et les hypothèses sont distingués. Ne pas contacter le téléphone pendant la campagne en cours.
+Mise à jour : 7 décembre 2026. Inventaire des archives accessibles, sans garantie que tous les essais historiques aient été retrouvés. Une case cochée signifie « essai réalisé », pas « problème résolu ». Les résultats sur appareil, les estimations et les hypothèses sont distingués.
+
+**Changement de noyau :** les essais réalisés avant 7.3 sont historiques et ne valident pas le noyau actuel. Leurs résultats restent utiles pour guider les vérifications, mais leur statut ne doit pas être interprété comme un test réussi sur 7.3.
+
+## Résultats récents et priorités
+
+Les estimations ci-dessous utilisent toutes le MSOC brut sur 255 crans et la même capacité apprise de 2 617 mAh. Elles ne constituent pas une mesure électrique indépendante.
+
+| État | Test | Noyau / build | Résultat et amélioration observée | À refaire ? |
+|---|---|---|---|---|
+| [x] | Journée du 3 décembre, 06 h 33–18 h, 80 → 34 % | 7.2.12 | 205 → 87 crans en 11 h 26 : **≈ 106 mA**. Témoins et essais de services. | Non à l'identique ; conserver comme référence historique. |
+| [x] | Tranche comparable du 3 décembre, 40 → 34 % | 7.2.12 | 101 → 87 crans en 1 h 24 : **≈ 102 mA**. | Non à l'identique. |
+| [x] | Nuit du 4 au 5 décembre, tranche 40 → 34 % | 7.3.7 | 101 → 85 crans en 3 h 01 : **≈ 55 mA**. Wi-Fi et Bluetooth non bloqués aux bornes, comme dans la comparaison archivée ; autres conditions non entièrement appariées. | Non à l'identique ; analyser les changements effectifs entre noyaux. |
+| [x] | Nuit du 6 au 7 décembre, portion 91 → 76 % | 7.3.7 expérimental caméra | 234 → 195 crans en environ 6 h : **≈ 67 mA**. Le réveil manuel a déclenché à tort une extinction par le garde de secours ; il ne s'agit pas d'un crash noyau démontré. | Ne pas relancer l'ancien garde. |
+| [x] | Journée du 7 décembre, 06 h 54–16 h 56, 77 → 59 % | 7.3.7, après redémarrage | 198 → 150 crans en environ 10 h 02 : **≈ 49 mA** ; dix suspensions supplémentaires réussies sur cette plage, sans échec au compteur. Dernière borne après rebranchement déjà en charge : exclue du calcul. | Non à l'identique ; chercher la cause de l'écart avec 7.2. |
+| [x] | Réveil anticipé au retour du 7 décembre | Script de journée corrigé | Arrêt normal du relevé sans extinction ; service inactif au retour. | Refaire uniquement si le script ou les règles de réveil changent. |
+
+Ces observations montrent une baisse nette de la décharge estimée dans plusieurs relevés après le passage à 7.3. Elles n'identifient pas encore la modification responsable : noyau, DTB, services et état de la jauge peuvent différer. La capacité apprise n'est pas une mesure certifiée de la batterie.
+
+**Priorité actuelle :** comparer les images/DTB et les captures de veille 7.2 et 7.3, notamment UFS et horloges, interruptions et services ; exploiter les tests déjà faits avant d'en proposer de nouveaux. L'absence de gain observé sur un facteur en 7.2 reste informative, mais ne prouve pas automatiquement son effet en 7.3.
+
+**Sécurité des relevés autonomes :** sur erreur, le script de journée ne possède plus de garde indépendant d'extinction ; le seuil de 10 % n'est contrôlé qu'aux réveils RTC. Une panne ou un blocage peut donc empêcher l'arrêt au seuil. Ne pas annoncer une protection garantie.
+
+Sources locales : `work/day-sleep-20261201/RESULTATS-JOURNEE-20261203.md`, `work/day-sleep-20261201/COMPARAISON-VEILLE-737-20261205.md`, `work/day-sleep-20261201/results-night-baseline-20261206/` et `work/day-sleep-20261201/results-day-baseline-20261207/` (captures privées, hors dépôt public).
 
 ## Essais réalisés
 
@@ -64,7 +87,7 @@ Comparer chaque facteur à un témoin avant et après, idéalement 1 à 2 h par 
 | État | Test à faire et intérêt | Build nécessaire ? | Résultat attendu / limite |
 |---|---|---|---|
 | [x] | Exploiter les résultats de la campagne du 3 décembre et vérifier la restauration des services | Non | Fait : aucun gain net discernable ; services restaurés. |
-| [ ] | Vérifier les bornes de veille : journaux suspend/resume, réveils, durée et démarrages | Non si les journaux existent | Distinguer décharge en s2idle et temps éveillé. `s2idle` ne prouve pas à lui seul un effondrement matériel profond. |
+| [x] | Vérifier les bornes de veille de la journée du 7 décembre | Non | Compteur de suspensions réussies 1 → 11 sur la plage de comparaison, puis 12 au retour ; aucun échec compté. Ces compteurs ne mesurent pas la résidence matérielle profonde. Réexaminer après changement du noyau ou du RTC. |
 | [ ] | Affiner la référence LineageOS avec compteur de charge local avant et après, sans charge entre les bornes | Non si lecture disponible localement | Établir un courant moyen comparable ; indiquer l'incertitude et l'effet du réveil. Ne pas reprendre comme preuve le calcul à partir d'un seul point affiché. |
 | [ ] | Rechercher activité UFS et écritures en veille dans les captures ; comparer politiques Android/Mobian | Non pour l'analyse | Séparer réveils, collecte et accès périodiques ; aucun gain présumé. |
 | [ ] | UFS : étudier séparément `auto_hibern8` et sa valeur effective, puis essai ciblé avec retour arrière si supporté | Pas si réglage fiable accessible ; sinon oui | Test distinct du clock gating déjà essayé ; vérifier unités et compatibilité, risque de stockage figé. Test supervisé avant toute phase longue. |

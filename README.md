@@ -8,13 +8,15 @@ From early boot experiments to an interactive mobile desktop, each improvement i
 
 The main investigation is standby battery drain. See the [complete battery test checklist](docs/status/BATTERIE-CHECKLIST-2026-12-03.md) for tests performed, results, build requirements and when a test should be repeated.
 
+**Kernel transition:** the test phone has moved from Linux 7.2.12 to 7.3.7. Results obtained on earlier kernels are historical: they do not validate the current kernel and affected functionality must be rechecked on 7.3. The records remain available for comparison and for avoiding unnecessary duplicate investigations.
+
 | Area | What we know / what is being tested | Where to look |
 | --- | --- | --- |
-| Standby battery | Earlier tests did not show a clear improvement from Bluetooth blocking, Wi-Fi driver removal alone or modem PCIe runtime autosuspend. Further tests compare individual services against baselines. | [Battery test checklist](docs/status/BATTERIE-CHECKLIST-2026-12-03.md) |
+| Standby battery | Recent Linux 7.3 observations are around 49–67 mA estimated, compared with about 106 mA in a longer Linux 7.2 observation. The cause of the improvement remains under investigation. | [Battery test checklist](docs/status/BATTERIE-CHECKLIST-2026-12-03.md) |
 | Suspend and wake | `s2idle` and scheduled RTC wakes have been exercised; USB wake and the hardware's actual low-power state require separate validation. | [Device status](docs/status/MOBIAN-2026-12-02.md) |
 | Rear camera and audio | Both have worked on the handset; intermittent camera preview and playback issues have also been observed. | [Device status](docs/status/MOBIAN-2026-12-02.md) and [validation records](docs/validation/) |
 | Front camera | An experimental Linux 7.3 boot produced a recognizable front-camera image and a supervised pop-up cycle; automatic motor control and image quality remain under development. | [Front-camera checkpoint](docs/validation/lmi-front-camera-motor-image-2026-12-06.md) |
-| Builds and recovery | Linux 7.3 is running on the test phone; sleep reliability and camera regressions remain under investigation. | [Linux 7.3 handset checkpoint](docs/status/LINUX-7.3-HANDSET.md), [current build status](docs/status/CURRENT-BUILD.md) and [boot menu](build/boot-menu/permanent/README.md) |
+| Builds and recovery | Linux 7.3.7 runs on the test phone. The full source-to-image recipe still needs independent verification; older 7.2 recipes are historical, not instructions for rebuilding the current kernel. | [Linux 7.3 handset checkpoint](docs/status/LINUX-7.3-HANDSET.md) and [boot menu](build/boot-menu/permanent/README.md) |
 
 Looking for something specific? Start with the checklist for **what has been tested and what remains**, the device status for **observed hardware behavior**, or the build status for **which artifacts are ready and their limitations**. Dated validation records contain the detailed evidence.
 
