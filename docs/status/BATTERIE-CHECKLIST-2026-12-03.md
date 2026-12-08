@@ -1,6 +1,6 @@
 # Batterie : essais réalisés et prochaines pistes
 
-Mise à jour : 7 décembre 2026. Inventaire des archives accessibles, sans garantie que tous les essais historiques aient été retrouvés. Une case cochée signifie « essai réalisé », pas « problème résolu ». Les résultats sur appareil, les estimations et les hypothèses sont distingués.
+Mise à jour : 8 décembre 2026. Inventaire des archives accessibles, sans garantie que tous les essais historiques aient été retrouvés. Une case cochée signifie « essai réalisé », pas « problème résolu ». Les résultats sur appareil, les estimations et les hypothèses sont distingués.
 
 **Changement de noyau :** les essais réalisés avant 7.3 sont historiques et ne valident pas le noyau actuel. Leurs résultats restent utiles pour guider les vérifications, mais leur statut ne doit pas être interprété comme un test réussi sur 7.3.
 
@@ -15,11 +15,14 @@ Les estimations ci-dessous utilisent toutes le MSOC brut sur 255 crans et la mê
 | [x] | Nuit du 4 au 5 décembre, tranche 40 → 34 % | 7.3.7 | 101 → 85 crans en 3 h 01 : **≈ 55 mA**. Wi-Fi et Bluetooth non bloqués aux bornes, comme dans la comparaison archivée ; autres conditions non entièrement appariées. | Non à l'identique ; analyser les changements effectifs entre noyaux. |
 | [x] | Nuit du 6 au 7 décembre, portion 91 → 76 % | 7.3.7 expérimental caméra | 234 → 195 crans en environ 6 h : **≈ 67 mA**. Le réveil manuel a déclenché à tort une extinction par le garde de secours ; il ne s'agit pas d'un crash noyau démontré. | Ne pas relancer l'ancien garde. |
 | [x] | Journée du 7 décembre, 06 h 54–16 h 56, 77 → 59 % | 7.3.7, après redémarrage | 198 → 150 crans en environ 10 h 02 : **≈ 49 mA** ; dix suspensions supplémentaires réussies sur cette plage, sans échec au compteur. Dernière borne après rebranchement déjà en charge : exclue du calcul. | Non à l'identique ; chercher la cause de l'écart avec 7.2. |
+| [x] | Nuit du 7 au 8 décembre, 20 h 55–06 h, 100 → 75 % | 7.3.7 | 255 → 193 crans en environ 9 h 05 : **≈ 70 mA** ; 11 suspensions réussies, zéro échec compté. La jauge affichait encore 100 % à 242 crans ; le palier initial complique l'interprétation. | Comparer les périodes de niveau de charge proche avant de décider d'un essai. |
 | [x] | Réveil anticipé au retour du 7 décembre | Script de journée corrigé | Arrêt normal du relevé sans extinction ; service inactif au retour. | Refaire uniquement si le script ou les règles de réveil changent. |
 
 Ces observations montrent une baisse nette de la décharge estimée dans plusieurs relevés après le passage à 7.3. Elles n'identifient pas encore la modification responsable : noyau, DTB, services et état de la jauge peuvent différer. La capacité apprise n'est pas une mesure certifiée de la batterie.
 
 **Priorité actuelle :** comparer les images/DTB et les captures de veille 7.2 et 7.3, notamment UFS et horloges, interruptions et services ; exploiter les tests déjà faits avant d'en proposer de nouveaux. L'absence de gain observé sur un facteur en 7.2 reste informative, mais ne prouve pas automatiquement son effet en 7.3.
+
+La journée du 7 décembre et la nuit suivante affichent une proportion de suspension voisine (99,87 % et 99,86 % selon les horloges système). Les radios étaient non bloquées et les mêmes services contrôlés actifs aux bornes. La température de la batterie était de 18 → 19 °C le jour et 24 → 17 °C la nuit ; le niveau initial et le palier de jauge diffèrent également. Les interruptions relevées incluent reprises et collecte et n'attribuent pas l'écart à un périphérique.
 
 **Sécurité des relevés autonomes :** sur erreur, le script de journée ne possède plus de garde indépendant d'extinction ; le seuil de 10 % n'est contrôlé qu'aux réveils RTC. Une panne ou un blocage peut donc empêcher l'arrêt au seuil. Ne pas annoncer une protection garantie.
 
