@@ -1,6 +1,6 @@
 # Batterie : essais réalisés et prochaines pistes
 
-Mise à jour : 11 décembre 2026. Inventaire des archives accessibles, sans garantie que tous les essais historiques aient été retrouvés. Une case cochée signifie « essai réalisé », pas « problème résolu ». Les résultats sur appareil, les estimations et les hypothèses sont distingués.
+Mise à jour : 12 décembre 2026. Inventaire des archives accessibles, sans garantie que tous les essais historiques aient été retrouvés. Une case cochée signifie « essai réalisé », pas « problème résolu ». Les résultats sur appareil, les estimations et les hypothèses sont distingués.
 
 **Changement de noyau :** les essais réalisés avant 7.3 sont historiques et ne valident pas le noyau actuel. Leurs résultats restent utiles pour guider les vérifications, mais leur statut ne doit pas être interprété comme un test réussi sur 7.3.
 
@@ -20,6 +20,7 @@ Les estimations ci-dessous utilisent toutes le MSOC brut sur 255 crans et la mê
 | [x] | Journée du 9 décembre, 06 h 16–18 h, 82 → 54 % | 7.3.7 ; classification RTC corrigée | 210 → 137 crans en environ 11 h 44 : **≈ 64 mA** ; température 15 → 10 °C ; 13 suspensions réussies et zéro échec compté. | Pas de répétition identique sans nouvelle hypothèse. |
 | [x] | Nuit du 9 au 10 décembre, 18 h 50–05 h 52, 57 → 34 % | 7.3.7 ; classification RTC corrigée | 146 → 85 crans en environ 11 h 02 : **≈ 57 mA**, soit environ **626 mAh estimés**. La lecture après rebranchement est exclue du calcul. | Pas de répétition identique sans nouvelle hypothèse. |
 | [x] | Témoins et arrêts séparés `udisks2` et `switcheroo-control`, 11 décembre | 7.3.7 ; aucun nouveau build | Phases de 1 h 30 : témoin A **9 crans**, `udisks2` arrêté **9**, témoin B **10**, `switcheroo-control` arrêté **10**, témoin C **9**. Services inactifs aux bornes de leurs phases, restaurés et actifs au retour ; aucun gain net discernable à cette résolution. | Seulement si activité ou fonctionnement du service change de manière ciblée ; les lectures aux bornes n'établissent pas l'absence de toute réactivation entre elles. |
+| [x] | Comparaison UFS A/B/A, 9–12 décembre | 7.3.7 : correctif de références d'horloges présent, retiré temporairement, puis présent | Avec : 146 → 85 crans en 11 h 02, **≈ 57 mA** (13 → 17 °C). Sans : 167 → 101 en 6 h 55, **≈ 98 mA** (22 → 14 °C). Avec : 162 → 106 en 7 h 01, **≈ 82 mA** (18 → 19 °C). Bornes en décharge et miroirs cohérents ; réveils RTC inclus. | La tendance favorise le correctif, mais les témoins varient de 25 mA et les conditions diffèrent ; ne pas attribuer précisément tout l'écart à UFS. |
 | [x] | Réveil anticipé au retour du 7 décembre | Script de journée corrigé | Arrêt normal du relevé sans extinction ; service inactif au retour. | Refaire uniquement si le script ou les règles de réveil changent. |
 
 Ces observations montrent une baisse nette de la décharge estimée dans plusieurs relevés après le passage à 7.3. Elles n'identifient pas encore la modification responsable : noyau, DTB, services et état de la jauge peuvent différer. La capacité apprise n'est pas une mesure certifiée de la batterie.
@@ -34,7 +35,7 @@ La campagne du 11 décembre s'est terminée à 18 h à 29 % ; le téléphone a �
 
 **Classification RTC :** le 9 décembre, l'horloge du RTC était mesurée environ 8–9 secondes en avance sur l'heure système. Une ancienne version comparait l'alarme RTC à cette dernière et a arrêté un relevé à tort. La version expérimentale compare l'alarme à l'heure du RTC ; deux réveils courts, puis les réveils programmés d'une journée et d'une nuit ont été observés. Le comportement lors d'un réveil manuel anticipé reste à confirmer ; ce correctif ne règle pas à lui seul l'écart des horloges.
 
-Sources locales : `work/day-sleep-20261201/RESULTATS-JOURNEE-20261203.md`, `work/day-sleep-20261201/COMPARAISON-VEILLE-737-20261205.md`, `work/day-sleep-20261201/results-night-baseline-20261206/` et `work/day-sleep-20261201/results-day-baseline-20261207/` (captures privées, hors dépôt public).
+Sources locales : `work/day-sleep-20261201/RESULTATS-JOURNEE-20261203.md`, `work/day-sleep-20261201/COMPARAISON-VEILLE-737-20261205.md`, `work/day-sleep-20261201/results-night-baseline-20261206/`, `work/day-sleep-20261201/results-day-baseline-20261207/` et `work/ufs-single-factor-ab-20261205/COMPARAISON-NUITS.md` (captures privées, hors dépôt public).
 
 ## Historique des essais réalisés avant la mise à jour 7.3
 
