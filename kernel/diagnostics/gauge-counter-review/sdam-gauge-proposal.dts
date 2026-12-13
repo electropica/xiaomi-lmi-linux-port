@@ -1,0 +1,24 @@
+/dts-v1/;
+/plugin/;
+
+/* Review only. Do not apply to a device or ship without further validation. */
+/ {
+	fragment@0 {
+		target-path = "/soc@0/spmi@c440000/pmic@0";
+		__overlay__ {
+			candidate_sdam: sdam@b100 {
+				compatible = "qcom,spmi-sdam";
+				reg = <0xb100>;
+				read-only;
+			};
+		};
+	};
+
+	fragment@1 {
+		target-path = "/soc@0/spmi@c440000/pmic@2/fuel-gauge@4000";
+		__overlay__ {
+			nvmem = <&candidate_sdam>;
+			nvmem-names = "fg_sdam";
+		};
+	};
+};
