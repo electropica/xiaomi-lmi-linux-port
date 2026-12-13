@@ -4,4 +4,4 @@ kernel/patches/diagnostics/lmi-boost-release-always-on-unvalidated.patch whitesp
 userspace/camera/diagnostics/camera-qti-neon-trial.patch whitespace=-blank-at-eol,-space-before-tab
 userspace/camera/diagnostics/snapshot-preview-queue-trial.patch whitespace=-blank-at-eol,-space-before-tab
 userspace/camera/diagnostics/native-pipewire-two-buffer-trial.patch whitespace=-blank-at-eol,-space-before-tab
-kernel/diagnostics/gauge-counter-review/*.patch whitespace=-blank-at-eol,-space-before-tab
+kernel/diagnostics/gauge-counter-review/*.patch whitespace=-blank-at-eol,-space-before-tab,-blank-at-eof

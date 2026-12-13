@@ -1,16 +1,35 @@
 diff --git a/drivers/power/supply/qcom_fg.c b/drivers/power/supply/qcom_fg.c
-index 9838af5..7f3c034 100644
+index 9838af5..0d0344f 100644
 --- a/drivers/power/supply/qcom_fg.c
 +++ b/drivers/power/supply/qcom_fg.c
-@@ -6,6 +6,7 @@
+@@ -6,12 +6,15 @@
  #include <linux/kernel.h>
  #include <linux/math64.h>
  #include <linux/module.h>
++#include <linux/mutex.h>
 +#include <linux/nvmem-consumer.h>
  #include <linux/of_address.h>
  #include <linux/of_device.h>
  #include <linux/of_irq.h>
-@@ -1023,6 +1024,35 @@ static const struct qcom_fg_ops ops_fg_gen4 = {
+ #include <linux/platform_device.h>
+ #include <linux/power_supply.h>
+ #include <linux/regmap.h>
++#include <linux/timekeeping.h>
+ #include <linux/types.h>
+ #include <linux/workqueue.h>
+ 
+@@ -97,6 +100,10 @@ struct qcom_fg_ops {
+ 
+ struct qcom_fg_chip {
+ 	struct device *dev;
++	struct mutex learned_lock;
++	u64 learned_retry;
++	int learned_uah;
++	bool learned_valid;
+ 	unsigned int base;
+ 	struct regmap *regmap;
+ 	const struct qcom_fg_ops *ops;
+@@ -1023,6 +1030,58 @@ static const struct qcom_fg_ops ops_fg_gen4 = {
  	.memif_base = 0x300,
  };
  
@@ -19,34 +38,57 @@ index 9838af5..7f3c034 100644
 +{
 +	struct nvmem_device *sdam;
 +	u8 data[2];
-+	int ret, mah;
++	int ret = -ENODATA, mah;
++	u64 now;
 +
 +	if (chip->ops != &ops_fg_gen4 ||
 +	    of_property_match_string(chip->dev->of_node, "nvmem-names",
 +				     "fg_sdam") < 0)
 +		return -ENODATA;
 +
++	mutex_lock(&chip->learned_lock);
++	now = ktime_get_boottime_seconds();
++	if (chip->learned_retry && now < chip->learned_retry) {
++		if (chip->learned_valid) {
++			*val = chip->learned_uah;
++			ret = 0;
++		}
++		goto out_unlock;
++	}
++
++	/* No periodic work: retry on demand, at most once per minute. */
++	chip->learned_valid = false;
++	chip->learned_retry = now + 60;
 +	sdam = of_nvmem_device_get(chip->dev->of_node, "fg_sdam");
 +	if (IS_ERR(sdam))
-+		return -ENODATA;
++		goto out_unlock;
 +	ret = nvmem_device_read(sdam, 0x91, sizeof(data), data);
 +	nvmem_device_put(sdam);
 +	if (ret != 2) {
 +		dev_dbg(chip->dev, "SDAM capacity read failed: %d\n", ret);
-+		return -ENODATA;
++		ret = -ENODATA;
++		goto out_unlock;
 +	}
 +
 +	mah = data[0] | (data[1] << 8);
-+	if (!mah || mah == 0xffff)
-+		return -ENODATA;
-+	*val = mah * 1000;
-+	return 0;
++	if (!mah || mah == 0xffff) {
++		ret = -ENODATA;
++		goto out_unlock;
++	}
++	chip->learned_uah = mah * 1000;
++	chip->learned_valid = true;
++	chip->learned_retry = now + 3600;
++	*val = chip->learned_uah;
++	ret = 0;
++out_unlock:
++	mutex_unlock(&chip->learned_lock);
++	return ret;
 +}
 +
  static enum power_supply_property qcom_fg_props[] = {
  	POWER_SUPPLY_PROP_STATUS,
  	POWER_SUPPLY_PROP_TECHNOLOGY,
-@@ -1032,6 +1062,7 @@ static enum power_supply_property qcom_fg_props[] = {
+@@ -1032,6 +1091,7 @@ static enum power_supply_property qcom_fg_props[] = {
  	POWER_SUPPLY_PROP_VOLTAGE_MIN_DESIGN,
  	POWER_SUPPLY_PROP_VOLTAGE_MAX_DESIGN,
  	POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN,
@@ -54,7 +96,7 @@ index 9838af5..7f3c034 100644
  	POWER_SUPPLY_PROP_PRESENT,
  	POWER_SUPPLY_PROP_TEMP,
  	POWER_SUPPLY_PROP_TEMP_MIN,
-@@ -1105,6 +1136,9 @@ static int qcom_fg_get_property(struct power_supply *psy,
+@@ -1105,6 +1165,9 @@ static int qcom_fg_get_property(struct power_supply *psy,
  	case POWER_SUPPLY_PROP_VOLTAGE_MAX_DESIGN:
  		val->intval = chip->batt_info->voltage_max_design_uv;
  		break;
@@ -64,3 +106,11 @@ index 9838af5..7f3c034 100644
  	case POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN:
  		val->intval = chip->batt_info->charge_full_design_uah;
  		break;
+@@ -1327,6 +1390,7 @@ static int qcom_fg_probe(struct platform_device *pdev)
+ 	if (!chip)
+ 		return -ENOMEM;
+ 
++	mutex_init(&chip->learned_lock);
+ 	chip->dev = &pdev->dev;
+ 	chip->ops = of_device_get_match_data(&pdev->dev);
+ 
