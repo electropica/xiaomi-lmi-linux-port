@@ -1,5 +1,5 @@
 diff --git a/drivers/power/supply/qcom_fg.c b/drivers/power/supply/qcom_fg.c
-index 9838af5..46ab015 100644
+index 9838af5..7f3c034 100644
 --- a/drivers/power/supply/qcom_fg.c
 +++ b/drivers/power/supply/qcom_fg.c
 @@ -6,6 +6,7 @@
@@ -28,13 +28,13 @@ index 9838af5..46ab015 100644
 +
 +	sdam = of_nvmem_device_get(chip->dev->of_node, "fg_sdam");
 +	if (IS_ERR(sdam))
-+		return PTR_ERR(sdam);
++		return -ENODATA;
 +	ret = nvmem_device_read(sdam, 0x91, sizeof(data), data);
 +	nvmem_device_put(sdam);
-+	if (ret < 0)
-+		return ret;
-+	if (ret != 2)
-+		return -EIO;
++	if (ret != 2) {
++		dev_dbg(chip->dev, "SDAM capacity read failed: %d\n", ret);
++		return -ENODATA;
++	}
 +
 +	mah = data[0] | (data[1] << 8);
 +	if (!mah || mah == 0xffff)
