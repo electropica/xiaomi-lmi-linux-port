@@ -25,6 +25,8 @@ Les estimations ci-dessous utilisent toutes le MSOC brut sur 255 crans et la mê
 
 Dans les captures de début et fin des deux derniers essais UFS, les comptes `enable` et `prepare` de trois horloges `gcc_ufs_phy_*_symbol_*` passent de **966 à 973 sans correctif**, contre **2 à 2 avec correctif**. Ce sont des comptes de références noyau relevés au réveil, et les temps depuis démarrage diffèrent : ils appuient l'effet attendu sur les références sans mesurer l'alimentation matérielle en veille ni les mA attribuables à UFS.
 
+Le 13 décembre, une trace de deux minutes sur le noyau corrigé rapporte `UFS_SLEEP_PWR_MODE` et `UIC_LINK_HIBERN8_STATE` à la suspension, puis une sortie de Hibern8 sans erreur à la reprise. La suspension est comptée réussie et la trace ne signale aucune perte. Cela décrit les états du pilote aux transitions, sans mesure électrique ni garantie sur chaque instant de la veille.
+
 Ces observations montrent une baisse nette de la décharge estimée dans plusieurs relevés après le passage à 7.3. Elles n'identifient pas encore la modification responsable : noyau, DTB, services et état de la jauge peuvent différer. La capacité apprise n'est pas une mesure certifiée de la batterie.
 
 **Priorité actuelle :** comparer les images/DTB et les captures de veille 7.2 et 7.3, notamment UFS et horloges, interruptions et services ; exploiter les tests déjà faits avant d'en proposer de nouveaux. L'absence de gain observé sur un facteur en 7.2 reste informative, mais ne prouve pas automatiquement son effet en 7.3.
