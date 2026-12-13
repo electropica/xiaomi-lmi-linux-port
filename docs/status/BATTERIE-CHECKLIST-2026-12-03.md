@@ -29,6 +29,8 @@ Le 13 décembre, une trace de deux minutes sur le noyau corrigé rapporte `UFS_S
 
 Une seconde trace de deux minutes le 13 décembre montre les callbacks d'entrée et de reprise des composants MDSS, DPU et DSI, terminés avec `err=0` ; la suspension est comptée réussie et aucune perte de trace n'est signalée. Cela ne démontre ni l'extinction électrique du panneau et des rails ni leur consommation. L'instance de trace a été retirée après l'essai.
 
+Une trace de 30 minutes le même jour montre les événements noyau de désactivation puis de réactivation de `vreg_l5a_0p875`, `vreg_l9a_1p2` et `vreg_l11c_3p3` autour de la suspension ; le rail UFS `vreg_l17a_3p0` présente aussi ces événements. Plusieurs sont partagés : le résumé des régulateurs observé au réveil ne permet pas d'attribuer la transition à un client ni de mesurer leur courant. Aucune perte de trace signalée ; sortie RTC réussie. Ne pas généraliser à partir d'une capture antérieure sans ces événements.
+
 Le 13 décembre, l'essai `auto_hibern8` à 10 ms a duré une heure sur batterie : **142 → 133 crans**, soit environ **92 mA estimés**, sans gain visible face aux témoins récents à 150 ms (81–82 mA). La valeur d'origine de 150 ms a été restaurée et relue ; un test d'écriture/lecture de 1 Mio a réussi. Le secours était armé avant modification. La lecture de `auto_hibern8` peut réveiller le contrôleur UFS et ne doit pas être répétée dans le collecteur de veille.
 
 Ces observations montrent une baisse nette de la décharge estimée dans plusieurs relevés après le passage à 7.3. Elles n'identifient pas encore la modification responsable : noyau, DTB, services et état de la jauge peuvent différer. La capacité apprise n'est pas une mesure certifiée de la batterie.
