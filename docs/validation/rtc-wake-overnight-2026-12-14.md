@@ -29,3 +29,9 @@ Entre 17 h 01 et 20 h 01, écran confirmé éteint au départ, six réveils RTC 
 Une autre observation, après une veille interrompue au branchement USB, rapportait l'IRQ 134, nommée `cc-state-change`. Les numéros d'IRQ sont propres à ce démarrage et ne doivent pas être codés en dur. Une lecture sous l'utilisateur Mobian a confirmé l'accès à l'interface et à `/proc/interrupts` sans privilèges sur ce boot.
 
 Limite importante : le noyau expose la première IRQ enregistrée, ce qui ne prouve pas l'absence d'une autre cause simultanée. Le réveil par Marche et les événements simultanés restent à qualifier. Il n'y a pas de correctif écran validé et il serait prématuré de supprimer son allumage en se fondant uniquement sur cette valeur.
+
+## Observation du signal de reprise, 15 décembre
+
+Une observation passive, sans changement de la politique d'écran, a capturé une suspension RTC avec le panneau éteint au départ. Au signal `PrepareForSleep(false)`, l'observateur a lu l'IRQ 299 et le panneau était encore indiqué éteint ; le premier état `On` a été lu environ 53 ms après cet échantillon. Une IRQ tactile supplémentaire a été comptée, sans nouvel événement de contact ni appui Marche observé dans la fenêtre capturée. Ces données ne prouvent pas qu'aucun contact n'était déjà actif ni qu'aucune cause simultanée n'existait.
+
+Un moniteur du bus de session a aussi capturé le signal Phosh `WakeUpScreen`. Son horodatage utilise une autre horloge que l'observateur du panneau : la capture ne démontre pas à elle seule l'ordre exact ni une causalité. Phosh et le démon GSD possèdent tous deux des chemins de réactivation de l'affichage ; aucun filtre n'a été activé. Les observateurs temporaires ont été arrêtés.
