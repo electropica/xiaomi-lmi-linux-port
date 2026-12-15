@@ -1,10 +1,29 @@
 # Batterie : essais réalisés et prochaines pistes
 
-Mise à jour : 12 décembre 2026. Inventaire des archives accessibles, sans garantie que tous les essais historiques aient été retrouvés. Une case cochée signifie « essai réalisé », pas « problème résolu ». Les résultats sur appareil, les estimations et les hypothèses sont distingués.
+Mise à jour : 15 décembre 2026. Inventaire des archives accessibles, sans garantie que tous les essais historiques aient été retrouvés. Une case cochée signifie « essai réalisé », pas « problème résolu ». Les résultats sur appareil, les estimations et les hypothèses sont distingués.
 
 **Changement de noyau :** les essais réalisés avant 7.3 sont historiques et ne valident pas le noyau actuel. Leurs résultats restent utiles pour guider les vérifications, mais leur statut ne doit pas être interprété comme un test réussi sur 7.3.
 
 ## Résultats récents et priorités
+
+### Ordre des prochains essais
+
+| Priorité | Test et question | Build nécessaire ? | État / règle de décision |
+|---|---|---|---|
+| 1 | Exploiter le relevé en cours du 15 décembre : observer la chronologie du premier réveil RTC et le signal Phosh | Noyau de diagnostic `PM_DEBUG` déjà démarré temporairement | Résultat en attente du rebranchement. Une précédente capture a montré l'IRQ RTC disponible au signal logind, panneau encore éteint ; cela ne prouve pas l'ordre côté Phosh/GSD ni l'absence de cause simultanée. |
+| 2 | Réveil écran : observer les événements Marche, tactile et `WakeUpScreen` au premier réveil RTC | Pas de nouveau noyau si celui de diagnostic reste démarré | Observateur préparé et testé branché ; capture passive à valider. Ne pas supprimer l'allumage en cas de cause ambiguë. Un IRQ tactile n'est pas nécessairement un contact. |
+| 3 | S5A : vérifier si le mode `AUTO` change la consommation face au témoin `FAST` | Pas de recompilation noyau envisagée ; DTB et menu expérimentaux à préparer et valider | Piste non testée sur matériel, gain inconnu. Rail partagé : démarrage supervisé, tests courts et retour au témoin avant A/B/A de 2 h. Ne pas toucher S6A/S8C pour ce premier essai. |
+| 4 | Référence LineageOS : compteur de charge sur une durée connue | Non si lecture locale disponible | Refaire uniquement avec deux bornes fiables sans câble ; l'ancien résultat à un point ne suffit pas. |
+
+Les comparaisons Wi-Fi/avion, les arrêts `udisks2` et `switcheroo-control`, et l'essai UFS `auto_hibern8` ont déjà été réalisés : ne pas les refaire à l'identique sans changement ciblé. Après chaque modification pertinente, garder le témoin et indiquer les essais rendus à nouveau nécessaires.
+
+### Résultats du 14 au 15 décembre
+
+| État | Test | Noyau / build | Résultat et amélioration observée | À refaire ? |
+|---|---|---|---|---|
+| [x] | Coût des réveils RTC, 14 décembre : 1 / 12 / 1 par heure | 7.3.7, sans nouveau build | MSOC brut perdu : 7 / 6 / 7 crans ; environ 72 / 62 / 72 mAh estimés. Écart inférieur à la résolution de la jauge ; phases B et A2 débutées sous 60 %. | Pas à l'identique ; seulement si la politique d'écran, radio ou RTC change. |
+| [x] | Comparaison RTC 1 / 12 / 1 puis surveillance, nuit du 14 au 15 | 7.3.7 diagnostic `PM_DEBUG` temporaire | 8 / 8 / 7 crans ; 21 IRQ RTC relevées, écran indiqué allumé après chaque réveil. Toute la période : 180 → 115 crans en 9 h 11, ≈ 73 mA estimés. | Pas à l'identique sans correction ; les IRQ incluent les reprises et ne mesurent pas l'énergie. |
+| [x] | IRQ de réveil : RTC et branchement USB, 14 décembre | `PM_DEBUG` temporaire ; aucun flash | 6/6 réveils RTC rapportent `pm8xxx_rtc_alarm` ; un branchement rapporte `cc-state-change`. L'interface donne la première IRQ et ne prouve pas l'absence de causes simultanées. | Tester Marche et les événements simultanés avant utilisation dans un filtre écran. |
 
 Les estimations ci-dessous utilisent toutes le MSOC brut sur 255 crans et la même capacité apprise de 2 617 mAh. Elles ne constituent pas une mesure électrique indépendante.
 
