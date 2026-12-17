@@ -1,6 +1,6 @@
 # Batterie : essais réalisés et prochaines pistes
 
-Mise à jour : 15 décembre 2026. Inventaire des archives accessibles, sans garantie que tous les essais historiques aient été retrouvés. Une case cochée signifie « essai réalisé », pas « problème résolu ». Les résultats sur appareil, les estimations et les hypothèses sont distingués.
+Mise à jour : 17 décembre 2026. Inventaire des archives accessibles, sans garantie que tous les essais historiques aient été retrouvés. Une case cochée signifie « essai réalisé », pas « problème résolu ». Les résultats sur appareil, les estimations et les hypothèses sont distingués.
 
 **Changement de noyau :** les essais réalisés avant 7.3 sont historiques et ne valident pas le noyau actuel. Leurs résultats restent utiles pour guider les vérifications, mais leur statut ne doit pas être interprété comme un test réussi sur 7.3.
 
@@ -12,8 +12,9 @@ Mise à jour : 15 décembre 2026. Inventaire des archives accessibles, sans gara
 |---|---|---|---|
 | 1 | Exploiter la capture du 15 décembre : chronologie du premier réveil RTC et signal Phosh | Noyau de diagnostic `PM_DEBUG` démarré temporairement | Fait : IRQ RTC disponible au signal logind, panneau éteint puis indiqué allumé environ 53 ms après la lecture. `WakeUpScreen` a été capturé sur une autre horloge ; causalité et absence de cause simultanée non démontrées. |
 | 2 | Réveil écran : qualifier Marche, tactile et événements simultanés autour du réveil | Pas de nouveau noyau si celui de diagnostic reste démarré | Première capture passive RTC réalisée ; les cas d'interaction et les causes simultanées restent à tester. Ne pas supprimer l'allumage en cas de doute. Une IRQ tactile n'est pas nécessairement un contact. |
-| 3 | S5A : vérifier si le mode `AUTO` change la consommation face au témoin `FAST` | DTB et menu expérimentaux temporaires ; aucune recompilation noyau pour changer le mode | Essai AUTO : environ 113 mA estimés sur 2 h contre environ 79 mA pour un témoin FAST précédent de 3 h. Aucun gain observé ; conditions différentes et causalité non démontrée. Un témoin nocturne FAST est en cours ; ne pas toucher S6A/S8C. [Détails](../validation/s5a-mode-2026-12-15.md). |
-| 4 | Référence LineageOS : compteur de charge sur une durée connue | Non si lecture locale disponible | Refaire uniquement avec deux bornes fiables sans câble ; l'ancien résultat à un point ne suffit pas. |
+| 3 | S5A : comparer `AUTO` et `FAST` | DTB et menu expérimentaux temporaires ; aucune recompilation noyau pour changer le mode | Terminé : `FAST` ≈ 79 / `AUTO` ≈ 113 / second témoin `FAST` ≈ 102 mA estimés. Aucun gain AUTO visible ; variabilité et températures différentes empêchent une attribution précise. Conserver FAST et ne pas répéter à l'identique. [Détails](../validation/s5a-mode-2026-12-15.md). |
+| 4 | S6A : comparer `AUTO` et `FAST` | DTB expérimental ; essai réalisé | AUTO : 15 crans sur 2 h, environ 77 mA estimés ; témoins FAST antérieurs environ 79 et 103 mA, conditions différentes. Gain non établi. Rail partagé avec UFS : stabilité prolongée non prouvée. [Détails](../validation/s6a-audio-2026-12-17.md). |
+| 5 | Référence LineageOS : compteur de charge sur une durée connue | Non si lecture locale disponible | Refaire uniquement avec deux bornes fiables sans câble ; l'ancien résultat à un point ne suffit pas. |
 
 Les comparaisons Wi-Fi/avion, les arrêts `udisks2` et `switcheroo-control`, et l'essai UFS `auto_hibern8` ont déjà été réalisés : ne pas les refaire à l'identique sans changement ciblé. Après chaque modification pertinente, garder le témoin et indiquer les essais rendus à nouveau nécessaires.
 
