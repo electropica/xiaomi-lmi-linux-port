@@ -26,9 +26,11 @@ Ces observations ne garantissent pas que chaque fonction marche sur tous les bui
 
 | Je cherche… | Document |
 |---|---|
+| Les fonctions à valider pour utiliser le téléphone au quotidien | [Checklist d’usage quotidien](docs/status/USAGE-QUOTIDIEN-CHECKLIST.md) |
 | Les essais batterie, leurs résultats et les prochaines pistes | [Checklist batterie](docs/status/BATTERIE-CHECKLIST-2026-12-03.md) |
 | Les observations sur le téléphone avec Linux 7.3 | [État du téléphone en 7.3](docs/status/LINUX-7.3-HANDSET.md) |
 | Les essais de la caméra avant | [Caméra avant et mécanisme](docs/validation/lmi-front-camera-motor-image-2026-12-06.md) |
+| Les essais restants des caméras et de la vidéo | [Checklist caméras](docs/status/CAMERA-CHECKLIST.md) |
 | Les sources et correctifs noyau | [Développement du noyau](kernel/experimental/linux7/README.md) |
 | Le menu de démarrage et le retour arrière | [Menu de démarrage](build/boot-menu/permanent/README.md) |
 | L’organisation du projet | [Architecture](docs/architecture/ARCHITECTURE.md) |
