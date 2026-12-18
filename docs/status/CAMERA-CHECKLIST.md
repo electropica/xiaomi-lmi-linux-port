@@ -11,6 +11,8 @@
 
 Détails et limites : [essai avant, moteur et image](../validation/lmi-front-camera-motor-image-2026-12-06.md). Les observations ponctuelles ne garantissent pas le fonctionnement du build actuellement démarré.
 
+Dot a également préparé des candidats Snapshot et des bancs synthétiques pour la vidéo et l’aperçu : [bilan et limites](../validation/dot-snapshot-camera-2026-12-17.md). Ils restent à revoir et ne sont pas validés sur le téléphone.
+
 ## Prochains essais et critères
 
 | État | Sujet | Vérification et critère | Build pour tester | À refaire après |
