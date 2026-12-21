@@ -1,5 +1,12 @@
 # Caméras : état connu et essais restants
 
+## Point récent : caméra avant et application expérimentale
+
+- Un cycle supervisé du module avant a été observé : sortie et rentrée complètes. Dans l'application de test, le choix de l'objectif avant et son aperçu ont été vus. La rentrée après fermeture a d'abord pris environ dix secondes, puis a été observée plus rapide après modification de la configuration de suspension PipeWire. Ces observations ne valident pas la protection en cas de panne ou de perte d'alimentation.
+- Une version isolée de Snapshot regroupant le choix de résolution par caméra et une tentative de gestion de l'arrière-plan a été compilée. Ses tests logiciels ont réussi ; elle n'a pas remplacé l'application installée. Une vidéo produite pendant l'essai fait 1 920 × 1 080 pixels et dure environ 3,6 secondes ; le choix de résolution demandé n'a pas été établi, donc cela ne valide pas le sélecteur.
+- La rentrée lors du passage en arrière-plan **a échoué** : aucune demande n'a été enregistrée par le superviseur. L'arrêt manuel de la session a aussi révélé un défaut dans sa gestion d'une unité systemd disparue. Une rentrée contrôlée a ensuite été commandée et confirmée visuellement. La cause exacte du premier échec reste à confirmer.
+- Une nouvelle candidate utilise aussi l'état de la vue d'ensemble de Phosh et corrige la gestion de l'arrêt de l'unité. Les contrôles préalables de sa recette passent ; **elle n'est pas encore compilée ni testée sur le téléphone**. Ce sont des correctifs expérimentaux, pas une solution validée pour le fonctionnement quotidien.
+
 ## Ce qui a déjà été observé
 
 - Le 20 décembre, un menu **démarré temporairement** avec le noyau expérimental `605696…` et un DTB où le moteur et le Hall sont désactivés a exposé les deux capteurs : `s5k3t2` lié à `21-0056` et `ov13b10` à `21-0010`, avec deux nœuds PipeWire distincts. Aucune commande moteur ni capture n'ont été effectuées pendant ce contrôle. Un DTB lu après démarrage confirme les statuts des nœuds ; cela ne prouve pas l'état électrique du moteur.
@@ -26,6 +33,7 @@ Dot a également préparé des candidats Snapshot et des bancs synthétiques pou
 | [ ] | Arrière : suppression | Après suppression d’une photo, vérifier que l’aperçu et la photo suivante fonctionnent ; consigner un écran noir s’il revient | Non | Application, galerie, PipeWire |
 | [ ] | Sélection des objectifs | Quand la pile avant est présente, vérifier sélection arrière/avant, aperçu correspondant et retour à l’arrière | Selon candidat installé | Capteur, mécanisme, Snapshot |
 | [ ] | Rétraction à la fermeture | Sous supervision, vérifier quand le module rentre après fermeture ; comparer au délai maximal existant, sans présumer une rentrée immédiate | Selon candidat installé | Superviseur ou application |
+| [ ] | Arrière-plan et retour | Garder l'application ouverte, vérifier sous supervision la rentrée en arrière-plan puis la sortie et l'aperçu au retour ; vérifier aussi la fin d'un enregistrement | Candidate en attente de build | Application, Phosh ou superviseur |
 | [ ] | Défaillances du superviseur | Simuler d’abord hors téléphone arrêt, délai dépassé, erreur Hall et requêtes simultanées ; état inconnu et arrêt doivent être explicites | Non pour simulation ; selon correction | Pilotes ou superviseur |
 | [ ] | Veille et redémarrage avec caméra | Définir d’abord la reprise et le retour arrière, puis vérifier sous supervision la position et l’état après fermeture/veille/redémarrage | Selon correctif | Toute modification du mécanisme |
 | [ ] | Fidélité de l’avant | Scène identifiable, exposition et couleur à plusieurs éclairages ; comparer aperçu et fichier, sans attribuer d’emblée au tuning | Non si caméra disponible | Capteur, libcamera, tuning |
