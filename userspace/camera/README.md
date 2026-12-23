@@ -1,6 +1,8 @@
 # Caméras : état et historique
 
-La caméra arrière a produit des images, mais l’aperçu peut devenir noir et certaines photos sont déformées. La caméra avant a fourni une image reconnaissable et le mécanisme pop-up a effectué un cycle sous supervision ; la qualité d’image et la commande automatique restent à fiabiliser.
+La caméra arrière a produit des images, mais l’aperçu peut devenir noir et certaines photos sont déformées. La caméra avant a fourni une image reconnaissable et le mécanisme pop-up a effectué des cycles sous supervision. Une candidate expérimentale a corrigé l'orientation de l'aperçu avant et produit une courte vidéo portrait, mais l'image était sombre et l'aperçu saccadé ; elle n'est pas installée définitivement. La qualité d’image, la fluidité et la commande automatique restent à fiabiliser.
+
+- [Checklist caméras et derniers essais](../../docs/status/CAMERA-CHECKLIST.md).
 
 - [Essai du capteur avant et du mécanisme](../../docs/validation/lmi-front-camera-motor-image-2026-12-06.md).
 - [Correctifs expérimentaux de l’application](snapshot-quality-candidate/README.md).
