@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Doom SNES
+Comment=Doom avec commandes tactiles
+Exec=/usr/bin/retroarch --appendconfig /home/mobian/.local/share/retroarch/lmi-retropad-20261220/touch.cfg -L /usr/lib/aarch64-linux-gnu/libretro/bsnes_mercury_performance_libretro.so /home/mobian/Jeux/SNES/Doom-USA.sfc
+Icon=retroarch
+Terminal=false
+Categories=Game;Emulator;

@@ -114,5 +114,7 @@ Thumbs.db
 !userspace/gpu/files/firmware/a650/a650_zap.elf
 
 # Local Rust build products for the battery applications
+/userspace/mobian-clean-linux7/recipe/overlays/lmi-private-games/*
+!/userspace/mobian-clean-linux7/recipe/overlays/lmi-private-games/.gitkeep
 /userspace/apps/battery-logger/target/
 /userspace/apps/battery-viewer/target/

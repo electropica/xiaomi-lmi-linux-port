@@ -205,5 +205,16 @@ grep -qx 'import-playlists=true' /usr/share/glib-2.0/schemas/98_lmi-lollypop.gsc
 [ "$(cat /etc/timezone)" = Europe/Paris ] || fail "timezone does not match handset"
 ok "Lollypop and Europe/Paris timezone configured"
 
+echo "== 19. RetroArch and games =="
+for package in retroarch retroarch-assets libretro-core-info libretro-bsnes-mercury-performance; do
+    dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null | grep -qx installed || fail "$package missing"
+done
+for package in supertuxkart supertuxkart-data gnome-chess; do
+    ! dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null | grep -qx installed || fail "$package remains installed"
+done
+[ -f /home/mobian/.local/share/retroarch/lmi-retropad-20261220/retropad/retropad.cfg ] || fail "touch overlay missing"
+[ -f /home/mobian/.local/share/applications/doom-snes-tactile.desktop ] || fail "Doom launcher missing"
+ok "RetroArch and touch controls present; private ROM is optional"
+
 echo
 echo "LMI_IMAGE_VERIFIED"

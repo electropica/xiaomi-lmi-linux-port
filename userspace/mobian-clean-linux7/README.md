@@ -1,5 +1,27 @@
 # Experimental clean Mobian rootfs for lmi
 
+## RetroArch and personal Doom ROM
+
+The recipe installs RetroArch and the bsnes-mercury performance core, places
+the tested touchscreen overlay and the Doom SNES launcher in the `mobian`
+home, and removes `supertuxkart`, `supertuxkart-data`, and `gnome-chess` if
+present. Removal is refused if APT would remove any other package. Other
+games have not yet been inventoried in the input image. The launcher does not
+yet force landscape; automatic rotation has not been validated.
+
+For a private build, run `tools/stage-doom-rom.ps1` on Windows before copying
+the recipe to WSL. It verifies the local ROM SHA-256 and copies it into the
+Git-ignored `recipe/overlays/lmi-private-games/`. Without that input the build
+continues, but Doom cannot launch until the file is supplied at
+`/home/mobian/Jeux/SNES/Doom-USA.sfc`. Never publish the ROM or an image that
+contains it. The touchscreen overlay comes from libretro/common-overlays,
+`gamepads/retropad`; see its upstream project for attribution and licensing.
+
+Ensure `recipe/scripts/setup-lmi-retroarch.sh` is executable in the Linux
+recipe copy before running debos. These changes have not been built into or
+tested on a full image. This experimental rootfs recipe is not proof of a
+complete reproducible image of the current Linux 7.3.7 installation.
+
 Work in progress, not an installable or hardware-validated image. The recipe
 is documented for review while an operator-run build is in progress. It is
 not a replacement for the installed system or its recovery images.

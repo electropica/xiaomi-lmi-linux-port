@@ -111,6 +111,21 @@ actions:
     script: scripts/setup-user-locked-linux7.sh {{ $username }}
 
   - action: overlay
+    description: Stage RetroArch touchscreen controls
+    source: overlays/lmi-retroarch/
+    destination: /var/lib/lmi-image-staging/lmi-retroarch/
+
+  - action: overlay
+    description: Stage optional privately supplied game ROM
+    source: overlays/lmi-private-games/
+    destination: /var/lib/lmi-image-staging/lmi-private-games/
+
+  - action: run
+    description: Configure touchscreen Doom and remove preinstalled games
+    chroot: true
+    script: scripts/setup-lmi-retroarch.sh {{ $username }}
+
+  - action: overlay
     description: Stage the locally built battery diagnostic packages
     source: overlays/lmi-battery-debs/
     destination: /var/lib/lmi-image-staging/lmi-battery-debs/

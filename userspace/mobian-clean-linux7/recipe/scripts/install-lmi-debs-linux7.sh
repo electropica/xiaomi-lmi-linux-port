@@ -49,6 +49,10 @@ flatpak
 gnome-calls
 lollypop
 grim
+retroarch
+retroarch-assets
+libretro-core-info
+libretro-bsnes-mercury-performance
 '
 
 # Never start services while the image is being assembled.
