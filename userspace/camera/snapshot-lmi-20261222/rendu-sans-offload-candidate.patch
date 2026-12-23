@@ -1,0 +1,13 @@
+--- a/aperture/src/viewfinder.rs
++++ b/aperture/src/viewfinder.rs
+@@ -480,6 +480,10 @@
+             self.picture.set_vexpand(true);
+             self.picture.set_paintable(Some(&paintable));
+ 
++            // Diagnostic opt-in : compare le rendu sans sous-surface.
++            if matches!(std::env::var("LMI_DISABLE_OFFLOAD").as_deref(), Ok("1")) {
++                self.offload.set_enabled(gtk::GraphicsOffloadEnabled::Disabled);
++            }
+             self.offload.set_child(Some(&self.picture));
+             self.offload.set_parent(&*obj);
+             self.offload.set_black_background(true);

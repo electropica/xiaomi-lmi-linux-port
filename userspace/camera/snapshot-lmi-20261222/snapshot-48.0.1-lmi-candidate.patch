@@ -1,0 +1,2145 @@
+--- a/aperture/src/camera.rs
++++ b/aperture/src/camera.rs
+@@ -2,7 +2,8 @@
+ use std::collections::HashMap;
+ 
+ use gst::prelude::DeviceExt;
+-use gtk::glib;
++use gtk::{gio, glib};
++use glib::variant::ToVariant;
+ use gtk::prelude::*;
+ use gtk::subclass::prelude::*;
+ 
+@@ -32,6 +33,19 @@
+     impl ObjectImpl for Camera {}
+ }
+ 
++// The SM8250 lmi front pipeline advertises many synthetic sizes which are not
++// necessarily negotiable. Keep this policy narrowly scoped to that sensor.
++fn is_lmi_front_source(id: Option<&str>) -> bool {
++    matches!(id,
++        Some("libcamera:/base/soc@0/cci@ac4f000/i2c-bus@1/camera@56") |
++        Some("/base/soc@0/cci@ac4f000/i2c-bus@1/camera@56") |
++        Some("libcamera_input._base_soc_0_cci_ac4f000_i2c-bus_1_camera_56"))
++}
++
++fn lmi_front_size_allowed(quality: &crate::Quality) -> bool {
++    matches!((quality.width,quality.height),(640,480)|(1280,720)|(1920,1080))
++}
++
+ glib::wrapper! {
+     /// A representation of a camera plugged into a device.
+     ///
+@@ -53,6 +67,39 @@
+ }
+ 
+ impl Camera {
++    /// Persistent source identity, not the PipeWire serial which changes.
++    pub fn stable_quality_id(&self) -> Option<String> {
++        self.device().properties().and_then(|properties| {
++            ["object.path", "api.libcamera.path", "node.name"]
++                .iter()
++                .find_map(|&name| properties.value(name).ok()?.get::<String>().ok()
++                    .filter(|value| !value.is_empty()))
++        })
++    }
++
++    /// Stored choice for this camera. An empty value means automatic.
++    pub fn stored_quality(&self, settings: &gio::Settings) -> Option<String> {
++        let id = self.stable_quality_id()?;
++        let values = settings.value("camera-video-quality")
++            .get::<HashMap<String, String>>().unwrap_or_default();
++        Some(values.get(&id).cloned().unwrap_or_default())
++    }
++
++    /// Save a choice only when the camera exposes a persistent identity.
++    pub fn set_stored_quality(&self, settings: &gio::Settings, value: &str)
++        -> Result<(), glib::BoolError>
++    {
++        let id = self.stable_quality_id()
++            .ok_or_else(|| glib::bool_error!("Camera identity unavailable"))?;
++        let mut values = settings.value("camera-video-quality")
++            .get::<HashMap<String, String>>().unwrap_or_default();
++        if value.is_empty() {
++            values.remove(&id);
++        } else {
++            values.insert(id, value.to_owned());
++        }
++        settings.set_value("camera-video-quality", &values.to_variant())
++    }
+     /// Gets the display name of the camera represented by `self`.
+     ///
+     /// # Returns
+@@ -100,10 +147,109 @@
+     ///
+     /// the available caps if available.
+     pub fn caps(&self) -> Option<gst::Caps> {
+-        self.device().caps().as_ref().map(utils::caps::limit_fps)
+-    }
+-
+-    /// Gets the location of the camera represented by `self`.
++        self.device()
++            .caps()
++            .as_ref()
++            .filter(|caps| !caps.is_any())
++            .map(utils::caps::limit_fps)
++    }
++
++    /// Gets the location of the camera represented by `self`.    /// Gets the video qualities really exposed by the camera represented by
++    /// `self`.
++    ///
++    /// The list is built from the caps the camera publishes, so it only
++    /// contains resolutions (and frame rates) the camera really offers.
++    ///
++    /// # Returns
++    ///
++    /// the available qualities, biggest first.
++    pub fn qualities(&self) -> Vec<crate::Quality> {
++        let mut qualities = match self.caps() {
++            Some(caps) => crate::quality::qualities_from_caps(&caps),
++            None => Vec::new(),
++        };
++        if is_lmi_front_source(self.stable_quality_id().as_deref()) {
++            qualities.retain(lmi_front_size_allowed);
++            // Smaller choices first: the first manual choice is cheaper than
++            // 1080p software encoding and cannot be a synthetic 5K mode.
++            qualities.sort_by_key(|quality| i64::from(quality.width)*i64::from(quality.height));
++        }
++        qualities
++    }
++
++    /// Gets the frame rates really exposed by the camera represented by
++    /// `self`.
++    ///
++    /// # Returns
++    ///
++    /// the available frame rates, in frames per second; empty when the
++    /// camera does not publish any.
++    pub fn framerates(&self) -> Vec<i32> {
++        match self.caps() {
++            Some(caps) => crate::quality::framerates_from_caps(&caps),
++            None => Vec::new(),
++        }
++    }
++
++    /// Gets the caps to use for a given quality.
++    ///
++    /// When the camera cannot honour the requested quality, use the same
++    /// preferences as Automatic. Use `select_resolution` to see why.
++    pub fn caps_for_quality(&self, quality: &crate::Quality) -> gst::Caps {
++        self.select_resolution(Some(quality)).caps
++    }
++
++    /// Choose a camera filter, not an assertion about negotiated or saved size.
++    pub fn select_resolution(
++        &self,
++        quality: Option<&crate::Quality>,
++    ) -> crate::quality::ResolutionSelection {
++        use crate::quality::{ResolutionSelection, ResolutionStatus};
++
++        let Some(caps) = self.caps().filter(|caps| !caps.is_any()) else {
++            // Keep historical RAW discovery, but do not claim an exact match
++            // when the device did not expose a usable list.
++            return ResolutionSelection {
++                status: ResolutionStatus::UnknownCapabilities,
++                caps: gst_video::VideoCapsBuilder::for_encoding("video/x-raw").build(),
++            };
++        };
++        if caps.is_empty() {
++            return ResolutionSelection {
++                status: ResolutionStatus::Unavailable,
++                caps,
++            };
++        }
++        if let Some(quality) = quality {
++            if is_lmi_front_source(self.stable_quality_id().as_deref())
++                && !lmi_front_size_allowed(quality)
++            {
++                return ResolutionSelection {
++                    status: ResolutionStatus::Fallback,
++                    caps: filter_caps(caps),
++                };
++            }
++            let matching = crate::quality::matching_caps(&caps, quality);
++            if !matching.is_empty() {
++                return ResolutionSelection {
++                    status: ResolutionStatus::Requested,
++                    caps: matching,
++                };
++            }
++        }
++        ResolutionSelection {
++            status: if quality.is_some() {
++                ResolutionStatus::Fallback
++            } else {
++                ResolutionStatus::Automatic
++            },
++            // Both Automatic and a visible fallback follow the same historical
++            // preferences. GStreamer still has the last word in negotiation.
++            caps: filter_caps(caps),
++        }
++    }
++
++
+     /// This function requires `libcamera` to be available.
+     ///
+     /// # Returns
+@@ -150,15 +296,6 @@
+         Ok(element)
+     }
+ 
+-    pub(crate) fn best_caps(&self) -> gst::Caps {
+-        let caps = self
+-            .caps()
+-            .unwrap_or_else(|| gst_video::VideoCapsBuilder::for_encoding("video/x-raw").build());
+-        let highest_res_caps = filter_caps(caps);
+-        log::debug!("Using caps: {highest_res_caps:#?}");
+-
+-        highest_res_caps
+-    }
+ }
+ 
+ // For each resolution and format we only keep the highest resolution.
+@@ -197,3 +334,25 @@
+         None
+     }
+ }
++
++#[cfg(test)]
++mod lmi_front_tests {
++    use super::{is_lmi_front_source, lmi_front_size_allowed};
++    use crate::Quality;
++
++    #[test]
++    fn limits_only_the_identified_front_camera() {
++        assert!(is_lmi_front_source(Some("libcamera:/base/soc@0/cci@ac4f000/i2c-bus@1/camera@56")));
++        assert!(!is_lmi_front_source(Some("libcamera:/base/soc@0/cci@ac4f000/i2c-bus@1/camera@10")));
++        assert!(!is_lmi_front_source(None));
++    }
++
++    #[test]
++    fn rejects_the_unsupported_large_first_option() {
++        let q = |width, height| Quality { width, height, framerate: None };
++        assert!(lmi_front_size_allowed(&q(640, 480)));
++        assert!(lmi_front_size_allowed(&q(1280, 720)));
++        assert!(lmi_front_size_allowed(&q(1920, 1080)));
++        assert!(!lmi_front_size_allowed(&q(5120, 2880)));
++    }
++}
+--- a/aperture/src/lib.rs
++++ b/aperture/src/lib.rs
+@@ -27,10 +27,12 @@
+ mod utils;
+ mod viewfinder;
+ 
++pub mod quality;
+ pub use camera::Camera;
+ pub use device_provider::DeviceProvider;
+ pub use enums::{CameraLocation, ViewfinderState};
+ pub use error::{CaptureError, PipewireError, ProviderError};
++pub use quality::Quality;
+ pub(crate) use pipeline_tee::PipelineTee;
+ pub use viewfinder::Viewfinder;
+ 
+--- /dev/null
++++ b/aperture/src/quality.rs
+@@ -0,0 +1,346 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++//! Video quality: what the camera really exposes, and how to ask for it.
++//!
++//! The list is built from the caps the camera advertises, never from a hard
++//! coded table: a resolution that the camera does not publish is never
++//! offered, and a frame rate that the camera does not publish is never
++//! offered either.
++
++use std::fmt;
++
++/// Selection before negotiation; none of these states confirms file dimensions.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum ResolutionStatus {
++    Automatic,
++    Requested,
++    Fallback,
++    UnknownCapabilities,
++    Unavailable,
++}
++
++#[derive(Debug)]
++pub struct ResolutionSelection {
++    pub status: ResolutionStatus,
++    pub caps: gst::Caps,
++}
++
++/// A video quality: a resolution and, when the camera publishes one, a frame
++/// rate.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub struct Quality {
++    /// The width in pixels.
++    pub width: i32,
++    /// The height in pixels.
++    pub height: i32,
++    /// The frame rate, when the camera publishes one.
++    pub framerate: Option<gst::Fraction>,
++}
++
++impl Quality {
++    /// The label shown in the user interface.
++    pub fn label(&self) -> String {
++        match self.framerate {
++            Some(framerate) => {
++                let denominator = framerate.denom().max(1);
++                format!(
++                    "{}x{}@{}",
++                    self.width,
++                    self.height,
++                    framerate.numer() / denominator
++                )
++            }
++            None => format!("{}x{}", self.width, self.height),
++        }
++    }
++}
++
++impl fmt::Display for Quality {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        write!(f, "{}", self.label())
++    }
++}
++
++/// Parses a stored quality: "WIDTHxHEIGHT" or "WIDTHxHEIGHT@FPS".
++pub fn parse_quality(value: &str) -> Option<Quality> {
++    let value = value.trim();
++    if value.is_empty() {
++        return None;
++    }
++
++    let (resolution, framerate) = match value.split_once('@') {
++        Some((resolution, framerate)) => {
++            let fps: i32 = framerate.trim().parse().ok()?;
++            if fps <= 0 {
++                return None;
++            }
++            (resolution.trim(), Some(gst::Fraction::new(fps, 1)))
++        }
++        None => (value, None),
++    };
++
++    let (width, height) = resolution.split_once('x')?;
++    let width: i32 = width.trim().parse().ok()?;
++    let height: i32 = height.trim().parse().ok()?;
++    if width <= 0 || height <= 0 {
++        return None;
++    }
++
++    Some(Quality {
++        width,
++        height,
++        framerate,
++    })
++}
++
++/// The frame rate a caps structure publishes, if any.
++fn framerate_from_structure(structure: &gst::StructureRef) -> Option<gst::Fraction> {
++    if let Ok(framerate) = structure.get::<gst::Fraction>("framerate") {
++        return Some(framerate);
++    }
++    if let Ok(range) = structure.get::<gst::FractionRange>("framerate") {
++        return Some(range.max());
++    }
++    if let Ok(array) = structure.get::<gst::Array>("framerate") {
++        return array
++            .iter()
++            .filter_map(|value| value.get::<gst::Fraction>().ok())
++            .max();
++    }
++    if let Ok(list) = structure.get::<gst::List>("framerate") {
++        return list
++            .iter()
++            .filter_map(|value| value.get::<gst::Fraction>().ok())
++            .max();
++    }
++    None
++}
++
++/// The qualities really published by the camera caps.
++///
++/// Only the resolutions that appear in the caps are returned. The frame rate
++/// is kept only when the camera publishes one for that resolution.
++pub fn qualities_from_caps(caps: &gst::Caps) -> Vec<Quality> {
++    let mut qualities: Vec<Quality> = Vec::new();
++
++    for structure in caps.iter() {
++        if !crate::SUPPORTED_ENCODINGS.contains(&structure.name().as_str()) {
++            continue;
++        }
++        let Ok(width) = structure.get::<i32>("width") else {
++            continue;
++        };
++        let Ok(height) = structure.get::<i32>("height") else {
++            continue;
++        };
++
++        if width <= 0 || height <= 0 {
++            continue;
++        }
++        let quality = Quality {
++            width,
++            height,
++            framerate: None,
++        };
++
++        if !qualities.contains(&quality) {
++            qualities.push(quality);
++        }
++    }
++
++    // Biggest first, so that the default entry is the best one available.
++    qualities.sort_by(|a, b| {
++        (i64::from(b.width) * i64::from(b.height))
++            .cmp(&(i64::from(a.width) * i64::from(a.height)))
++            .then(a.width.cmp(&b.width))
++    });
++
++    qualities
++}
++
++/// The frame rates really published by the camera caps, for every resolution.
++pub fn framerates_from_caps(caps: &gst::Caps) -> Vec<i32> {
++    let mut framerates: Vec<i32> = Vec::new();
++
++    for structure in caps.iter() {
++        if let Some(framerate) = framerate_from_structure(structure) {
++            let denominator = framerate.denom().max(1);
++            let fps = framerate.numer() / denominator;
++            if fps > 0 && !framerates.contains(&fps) {
++                framerates.push(fps);
++            }
++        }
++    }
++
++    framerates.sort_unstable();
++    framerates
++}
++
++/// Match a requested size across the supported source encodings.
++/// An empty intersection is a deliberate "no exact match" result.
++pub(crate) fn matching_caps(caps: &gst::Caps, quality: &Quality) -> gst::Caps {
++    let mut requested = gst::Caps::builder_full();
++    for encoding in crate::SUPPORTED_ENCODINGS {
++        let mut structure = gst::Structure::builder(encoding)
++            .field("width", quality.width)
++            .field("height", quality.height);
++        if let Some(framerate) = quality.framerate {
++            structure = structure.field("framerate", framerate);
++        }
++        // Keep features from the advertised caps instead of constraining
++        // the request to SystemMemory before intersecting it.
++        requested = requested.structure_with_any_features(structure.build());
++    }
++    caps.intersect_with_mode(&requested.build(), gst::CapsIntersectMode::First)
++}
++
++/// Legacy helper that returns the advertised list if there is no exact match.
++/// In particular, if the input is empty, the result is still empty.
++pub fn caps_for_quality(caps: &gst::Caps, quality: &Quality) -> gst::Caps {
++    let intersection = matching_caps(caps, quality);
++
++    if intersection.is_empty() {
++        log::warn!(
++            "The camera does not expose {}, falling back to the caps it publishes",
++            quality
++        );
++        return caps.clone();
++    }
++
++    intersection
++}
++
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    /// Two resolutions, without any frame rate: this is what the camera of the
++    /// lmi really publishes.
++    fn caps_without_framerate() -> gst::Caps {
++        gst::init().unwrap();
++        let mut caps = gst::Caps::new_empty();
++        caps.get_mut().unwrap().append(
++            gst_video::VideoCapsBuilder::for_encoding("video/x-raw")
++                .width(640)
++                .height(480)
++                .build(),
++        );
++        caps.get_mut().unwrap().append(
++            gst_video::VideoCapsBuilder::for_encoding("video/x-raw")
++                .width(1280)
++                .height(720)
++                .build(),
++        );
++        caps
++    }
++
++    /// The same, with a frame rate.
++    fn caps_with_framerate() -> gst::Caps {
++        gst::init().unwrap();
++        let mut caps = gst::Caps::new_empty();
++        caps.get_mut().unwrap().append(
++            gst_video::VideoCapsBuilder::for_encoding("video/x-raw")
++                .width(1280)
++                .height(720)
++                .framerate(gst::Fraction::new(30, 1))
++                .build(),
++        );
++        caps.get_mut().unwrap().append(
++            gst_video::VideoCapsBuilder::for_encoding("video/x-raw")
++                .width(640)
++                .height(480)
++                .framerate(gst::Fraction::new(30, 1))
++                .build(),
++        );
++        caps
++    }
++
++    /// When the camera publishes no frame rate, no frame rate is offered:
++    /// the list of frame rates stays empty, and the qualities carry none.
++    #[test]
++    fn test_no_framerate_published() {
++        let caps = caps_without_framerate();
++        let qualities = qualities_from_caps(&caps);
++
++        assert_eq!(qualities.len(), 2);
++        assert!(qualities.iter().all(|q| q.framerate.is_none()));
++        assert!(framerates_from_caps(&caps).is_empty());
++    }
++
++    /// When the camera publishes a frame rate, it is reported.
++    #[test]
++    fn test_framerate_published() {
++        let caps = caps_with_framerate();
++        let qualities = qualities_from_caps(&caps);
++
++        assert_eq!(qualities.len(), 2);
++        assert!(qualities.iter().all(|q| q.framerate.is_none()));
++        assert_eq!(framerates_from_caps(&caps), vec![30]);
++    }
++
++    /// The biggest resolution comes first.
++    #[test]
++    fn test_qualities_sorted_biggest_first() {
++        let caps = caps_without_framerate();
++        let qualities = qualities_from_caps(&caps);
++
++        assert_eq!((qualities[0].width, qualities[0].height), (1280, 720));
++        assert_eq!((qualities[1].width, qualities[1].height), (640, 480));
++    }
++
++    /// The stored form of a quality.
++    #[test]
++    fn test_parse_quality() {
++        assert!(parse_quality("").is_none());
++        assert!(parse_quality("1920").is_none());
++        assert!(parse_quality("0x1080").is_none());
++        assert!(parse_quality("1920x1080@0").is_none());
++
++        let quality = parse_quality("1920x1080").unwrap();
++        assert_eq!((quality.width, quality.height), (1920, 1080));
++        assert!(quality.framerate.is_none());
++        assert_eq!(quality.label(), "1920x1080");
++
++        let quality = parse_quality("1920x1080@30").unwrap();
++        assert_eq!(quality.framerate, Some(gst::Fraction::new(30, 1)));
++        assert_eq!(quality.label(), "1920x1080@30");
++    }
++
++    /// A quality the camera publishes gives caps that carry it.
++    #[test]
++    fn test_caps_for_quality_exposed() {
++        let caps = caps_without_framerate();
++        let quality = Quality {
++            width: 1280,
++            height: 720,
++            framerate: None,
++        };
++
++        let result = caps_for_quality(&caps, &quality);
++        assert!(!result.is_empty());
++
++        let structure = result.structure(0).unwrap();
++        assert_eq!(structure.get::<i32>("width").unwrap(), 1280);
++        assert_eq!(structure.get::<i32>("height").unwrap(), 720);
++    }
++
++    /// A quality the camera does not publish never yields empty caps: the
++    /// caps the camera publishes are returned instead, and the fallback is
++    /// logged by the caller.
++    #[test]
++    fn test_caps_for_quality_not_exposed() {
++        let caps = caps_without_framerate();
++        let quality = Quality {
++            width: 1920,
++            height: 1080,
++            framerate: None,
++        };
++
++        let result = caps_for_quality(&caps, &quality);
++        assert!(!result.is_empty());
++
++        // the fallback keeps the caps of the camera, not the requested ones
++        let structure = result.structure(0).unwrap();
++        assert_ne!(structure.get::<i32>("width").unwrap(), 1920);
++    }
++}
+--- a/aperture/src/viewfinder.rs
++++ b/aperture/src/viewfinder.rs
+@@ -12,6 +12,59 @@
+ use crate::ViewfinderState;
+ 
+ const PROVIDER_TIMEOUT: u64 = 2;
++
++// Passive metadata trace. No allocation negotiation, mapping or access to pixels.
++fn trace_preview_pad(element: &gst::Element, pad_name: &str, stage: &'static str) {
++    use std::sync::atomic::{AtomicUsize, Ordering};
++
++    if !matches!(std::env::var("LMI_PREVIEW_TRACE").as_deref(), Ok("1")) {
++        return;
++    }
++    let Some(pad) = element.static_pad(pad_name) else {
++        eprintln!("LMI_PREVIEW stage={stage} pad=unavailable");
++        return;
++    };
++    let seen = AtomicUsize::new(0);
++    let id = pad.add_probe(gst::PadProbeType::BUFFER, move |pad, info| {
++        let Some(buffer) = info.buffer() else {
++            return gst::PadProbeReturn::Ok;
++        };
++        let idx = seen.fetch_add(1, Ordering::Relaxed);
++        if idx >= 8 {
++            return gst::PadProbeReturn::Remove;
++        }
++        let caps = pad.current_caps();
++        let layout = buffer.meta::<gst_video::VideoMeta>().map(|meta| {
++            (meta.format(), meta.width(), meta.height(), meta.offset().to_vec(), meta.stride().to_vec())
++        });
++        let caps_layout = caps.as_ref().and_then(|caps| {
++            gst_video::VideoInfo::from_caps(caps).ok()
++        }).map(|info| (info.offset().to_vec(), info.stride().to_vec()));
++        let memory_kinds: Vec<_> = (0..buffer.n_memory()).map(|i| {
++            let memory = buffer.peek_memory(i);
++            if memory.is_type("DMABuf") {
++                "DMABuf"
++            } else if memory.is_type("GLMemory") {
++                "GLMemory"
++            } else if memory.is_type("SystemMemory") {
++                "SystemMemory"
++            } else if memory.is_type("fd") {
++                "fd"
++            } else {
++                "other"
++            }
++        }).collect();
++        eprintln!(
++            "LMI_PREVIEW stage={stage} frame={} pts={:?} offset={} bytes={} caps={:?} video_meta={layout:?} caps_only_layout={caps_layout:?} memory={memory_kinds:?}",
++            idx + 1, buffer.pts(), buffer.offset(), buffer.size(), caps,
++        );
++        gst::PadProbeReturn::Ok
++    });
++    if id.is_none() {
++        eprintln!("LMI_PREVIEW stage={stage} probe=unavailable");
++    }
++}
++
+ 
+ #[derive(Debug)]
+ enum StateChangeState {
+@@ -50,6 +103,7 @@
+         pub camerabin: OnceCell<gst::Element>,
+         pub camera_element: OnceCell<gst::Element>,
+         pub capsfilter: OnceCell<gst::Element>,
++        pub front_rotation: OnceCell<gst::Element>,
+         pub sink_paintable: OnceCell<gst::Element>,
+         pub tee: OnceCell<crate::PipelineTee>,
+         pub bus_watch: OnceCell<gst::bus::BusWatchGuard>,
+@@ -57,6 +111,15 @@
+         pub is_stopping_recording: Cell<bool>,
+         pub is_taking_picture: Cell<bool>,
+         pub is_front_camera: Cell<bool>,
++        pub video_quality: Cell<Option<crate::Quality>>,
++        pub quality_settings: OnceCell<gtk::gio::Settings>,
++        pub resolution_unavailable: Cell<bool>,
++        pub(super) resolution_pending: Cell<bool>,
++        pub(super) resolution_retry: Cell<bool>,
++        resolution_source: RefCell<Option<glib::SourceId>>,
++        pub(super) preview_wanted: Cell<bool>,
++        pub(super) preview_inhibited: Cell<bool>,
++        pub(super) preview_start_queued: Cell<bool>,
+ 
+         pub timeout_handler: RefCell<Option<glib::SourceId>>,
+ 
+@@ -106,7 +169,104 @@
+             self.obj().notify_detect_codes();
+         }
+ 
+-        /// Sets the camera that the `ApertureViewfinder` will use.
++        pub(super) fn preview_allowed(&self) -> bool {
++            self.preview_wanted.get() && !self.preview_inhibited.get() && self.obj().is_mapped()
++        }
++
++        pub(super) fn capture_active(&self) -> bool {
++            self.is_taking_picture.get() || self.is_recording_video.borrow().is_some()
++        }
++
++        pub(super) fn stop_pipeline(&self) -> bool {
++            let pipeline = self.camerabin();
++            pipeline.set_state(gst::State::Null).is_ok()
++                && pipeline.current_state() == gst::State::Null
++        }
++
++        /// Install the pending selection only when the filter can be changed
++        /// safely. Return false on failure or a known absence of formats.
++        pub(super) fn apply_pending_resolution(&self) -> bool {
++            use crate::quality::ResolutionStatus;
++
++            if !self.resolution_pending.get() {
++                return !self.resolution_unavailable.get();
++            }
++            if self.capture_active() || self.preview_inhibited.get() || self.resolution_retry.get() {
++                return false;
++            }
++            let quality = self.video_quality.get();
++            let selection = self.camera.borrow().as_ref().map(|camera| {
++                let selection = camera.select_resolution(quality.as_ref());
++                if matches!(std::env::var("LMI_PREVIEW_TRACE").as_deref(), Ok("1")) {
++                    eprintln!(
++                        "LMI_CAMERA_ATTEMPT serial={:?} requested={quality:?} policy={:?} proposed_caps={:?}",
++                        camera.target_object(), selection.status, selection.caps,
++                    );
++                }
++                selection
++            });
++            let Some(selection) = selection else { return false; };
++            let Some(filter) = self.capsfilter.get() else { return false; };
++
++            let unavailable = selection.status == ResolutionStatus::Unavailable;
++            let changed = !filter.property::<Option<gst::Caps>>("caps")
++                .is_some_and(|old| old.is_strictly_equal(&selection.caps));
++            if (changed || unavailable) && !self.stop_pipeline() {
++                log::warn!("Could not stop preview for the requested resolution");
++                self.resolution_retry.set(true);
++                self.set_state(ViewfinderState::Error);
++                return false;
++            }
++            // A GObject signal during stop may have changed the request or
++            // inhibited preview. Leave the newer request pending in that case.
++            if self.preview_inhibited.get() || self.capture_active() || self.video_quality.get() != quality {
++                return false;
++            }
++
++            self.resolution_unavailable.set(unavailable);
++            if unavailable {
++                log::warn!("No compatible camera format; new capture and preview blocked");
++            } else {
++                match selection.status {
++                    ResolutionStatus::Fallback => {
++                        log::warn!("Requested camera resolution {quality:?} unavailable; using automatic preferences");
++                    }
++                    ResolutionStatus::UnknownCapabilities => {
++                        log::warn!("Camera capabilities unknown; requested resolution {quality:?} not verified");
++                    }
++                    _ => {}
++                }
++                if changed {
++                    filter.set_property("caps", &selection.caps);
++                }
++            }
++            // Keep a changed request queued even if the caps write ran a handler.
++            self.resolution_pending.set(self.video_quality.get() != quality);
++            !unavailable && !self.resolution_pending.get()
++        }
++
++        pub(super) fn queue_resolution_update(&self) {
++            if !self.preview_allowed() || !self.resolution_pending.get()
++                || self.resolution_retry.get() || self.capture_active()
++                || self.resolution_source.borrow().is_some()
++            {
++                return;
++            }
++            let obj = self.obj();
++            let id = glib::idle_add_local_once(glib::clone!(
++                #[weak]
++                obj,
++                move || {
++                    let imp = obj.imp();
++                    imp.resolution_source.take();
++                    if imp.preview_allowed() && imp.apply_pending_resolution() {
++                        obj.queue_preview_start();
++                    }
++                }
++            ));
++            self.resolution_source.replace(Some(id));
++        }
++
+         fn set_camera(&self, camera: Option<crate::Camera>) {
+             let obj = self.obj();
+ 
+@@ -125,47 +285,50 @@
+                 return;
+             }
+ 
+-            if camera == self.camera.replace(camera.clone()) {
++            let unchanged = self.camera.borrow().as_ref() == camera.as_ref();
++            if unchanged && matches!(obj.state(), ViewfinderState::Ready) {
+                 return;
+             }
+ 
+-            // We reset to READY if we landed on the ERROR state on the previous
+-            // camera.
+-            if matches!(obj.state(), ViewfinderState::Error) {
+-                if self
+-                    .devices
+-                    .get()
+-                    .and_then(|devices| devices.camera(0))
+-                    .is_some()
+-                {
+-                    self.set_state(ViewfinderState::Ready);
+-                } else {
+-                    self.set_state(ViewfinderState::NoCameras);
+-                }
+-            }
+-
+-            // The current state is PAUSED if there was an error on the previous camera.
+-            if obj.is_realized()
+-                && matches!(
+-                    self.camerabin().current_state(),
+-                    gst::State::Playing | gst::State::Paused
+-                )
+-            {
+-                obj.stop_stream();
+-            }
+-
+-            if let Some(camera) = camera {
+-                if let Err(err) = obj.setup_camera_element(&camera) {
++            // Do not publish a requested camera until stopping and configuring
++            // the pipeline have both succeeded. Hold property notifications
++            // until the state, camera and caps agree about the selection.
++            let _guard = obj.freeze_notify();
++            if !self.stop_pipeline() {
++                self.set_state(ViewfinderState::Error);
++                return;
++            }
++            if let Some(camera) = camera.as_ref() {
++                if let Err(err) = obj.setup_camera_element(camera) {
+                     log::error!("Could not reconfigure camera element: {err}");
+                     self.set_state(ViewfinderState::Error);
+-                }
+-            }
+-
+-            if obj.is_realized() && matches!(obj.state(), ViewfinderState::Ready) {
+-                obj.start_stream();
+-            }
+-
+-            obj.notify_camera();
++                    return;
++                }
++            }
++
++            let has_camera = camera.is_some();
++            // Apply this camera's saved choice before announcing the switch.
++            // An unidentified camera starts in automatic mode.
++            let selected_quality = camera.as_ref()
++                .and_then(|camera| self.quality_settings.get()
++                    .and_then(|settings| camera.stored_quality(settings)))
++                .and_then(|value| crate::quality::parse_quality(&value));
++            self.video_quality.set(selected_quality);
++            let _ = self.camera.replace(camera);
++            if !unchanged {
++                obj.notify_camera();
++            }
++            self.resolution_pending.set(has_camera);
++            self.resolution_retry.set(false);
++            if !has_camera {
++                self.set_state(ViewfinderState::NoCameras);
++                return;
++            }
++
++            self.set_state(ViewfinderState::Ready);
++            if self.apply_pending_resolution() && obj.is_realized() && self.preview_allowed() {
++                obj.queue_preview_start();
++            }
+         }
+ 
+         fn set_disable_audio_recording(&self, value: bool) {
+@@ -209,6 +372,17 @@
+             crate::ensure_init();
+ 
+             let obj = self.obj();
++
++            // Follow only the choice saved for the active camera.
++            let settings = gtk::gio::Settings::new(crate::APP_ID.get().unwrap());
++            let weak_obj = obj.downgrade();
++            settings.connect_changed(Some("camera-video-quality"), move |settings, _key| {
++                if let Some(obj) = weak_obj.upgrade() {
++                    let value = obj.camera().and_then(|camera| camera.stored_quality(settings));
++                    obj.set_video_quality(value.as_deref().and_then(crate::quality::parse_quality));
++                }
++            });
++            self.quality_settings.set(settings).unwrap();
+ 
+             let camerabin = gst::ElementFactory::make("camerabin")
+                 .property("location", None::<&str>)
+@@ -241,7 +415,15 @@
+             let is_gl_supported = paintable
+                 .property::<Option<gdk::GLContext>>("gl-context")
+                 .is_some();
+-            let sink = if is_gl_supported {
++            // The comparison changes only the preview branch, never the source filter.
++            let cpu_preview = matches!(std::env::var("LMI_PREVIEW_CPU").as_deref(), Ok("1"));
++            let use_gl = is_gl_supported && !cpu_preview;
++            if matches!(std::env::var("LMI_PREVIEW_TRACE").as_deref(), Ok("1")) {
++                eprintln!("LMI_PREVIEW branch={} gl_available={is_gl_supported}",
++                    if use_gl { "glsinkbin" } else { "videoconvert" });
++            }
++            trace_preview_pad(&paintablesink, "sink", "paintable-in");
++            let sink = if use_gl {
+                 gst::ElementFactory::make("glsinkbin")
+                     .property("sink", &paintablesink)
+                     .build()
+@@ -254,7 +436,19 @@
+ 
+                 bin.add(&convert).unwrap();
+                 bin.add(&paintablesink).unwrap();
+-                convert.link(&paintablesink).unwrap();
++                if cpu_preview {
++                    let caps = gst::Caps::builder("video/x-raw")
++                        .field("format", "RGB")
++                        .build();
++                    let cpu_caps = gst::ElementFactory::make("capsfilter")
++                        .property("caps", caps)
++                        .build()
++                        .expect("Missing GStreamer core capsfilter");
++                    bin.add(&cpu_caps).unwrap();
++                    gst::Element::link_many([&convert, &cpu_caps, &paintablesink]).unwrap();
++                } else {
++                    convert.link(&paintablesink).unwrap();
++                }
+ 
+                 bin.add_pad(
+                     &gst::GhostPad::with_target(&convert.static_pad("sink").unwrap()).unwrap(),
+@@ -264,6 +458,7 @@
+                 bin.upcast()
+             };
+ 
++            trace_preview_pad(&sink, "sink", "preview-branch-in");
+             tee.add_branch(&sink);
+             camerabin.set_property("viewfinder-sink", &tee);
+ 
+@@ -346,6 +541,9 @@
+         }
+ 
+         fn dispose(&self) {
++            if let Some(id) = self.resolution_source.take() {
++                id.remove();
++            }
+             if self.is_recording_video.borrow().is_some() {
+                 if let Err(err) = self.obj().stop_recording() {
+                     log::error!("Could not stop recording: {err}");
+@@ -379,12 +577,9 @@
+     }
+ 
+     impl WidgetImpl for Viewfinder {
+-        fn realize(&self) {
+-            self.parent_realize();
+-
+-            if matches!(self.obj().state(), ViewfinderState::Ready) {
+-                self.obj().start_stream();
+-            }
++        fn map(&self) {
++            self.parent_map();
++            self.obj().start_stream();
+         }
+ 
+         fn unrealize(&self) {
+@@ -522,10 +717,34 @@
+     ///
+     /// The [`picture-done`](#picture-done) signal will be emitted when this
+     /// operation ends.
++    /// Sets the quality requested for the camera stream.
++    ///
++    /// The latest request is applied outside capture, and only while preview
++    /// is wanted. `None` means automatic selection.
++    pub fn set_video_quality(&self, quality: Option<crate::Quality>) {
++        let imp = self.imp();
++
++        if imp.video_quality.get() == quality {
++            return;
++        }
++
++        imp.video_quality.set(quality);
++        imp.resolution_pending.set(true);
++        imp.queue_resolution_update();
++    }
++
++    /// Gets the video quality used for the recordings.
++    pub fn video_quality(&self) -> Option<crate::Quality> {
++        self.imp().video_quality.get()
++    }
++
+     pub fn take_picture<P: AsRef<Path>>(&self, location: P) -> Result<(), crate::CaptureError> {
+         let imp = self.imp();
+ 
+-        if !matches!(self.state(), ViewfinderState::Ready) {
++        if imp.resolution_pending.get() || imp.resolution_unavailable.get()
++            || !imp.preview_allowed() || !matches!(self.state(), ViewfinderState::Ready)
++            || imp.camerabin().current_state() != gst::State::Playing
++        {
+             return Err(crate::CaptureError::NotReady);
+         }
+ 
+@@ -560,7 +779,10 @@
+     pub fn start_recording<P: AsRef<Path>>(&self, location: P) -> Result<(), crate::CaptureError> {
+         let imp = self.imp();
+ 
+-        if !matches!(self.state(), ViewfinderState::Ready) {
++        if imp.resolution_pending.get() || imp.resolution_unavailable.get()
++            || !imp.preview_allowed() || !matches!(self.state(), ViewfinderState::Ready)
++            || imp.camerabin().current_state() != gst::State::Playing
++        {
+             return Err(crate::CaptureError::NotReady);
+         }
+ 
+@@ -649,15 +871,62 @@
+         );
+     }
+ 
+-    /// Starts the viewfinder.
++    /// An explicit preview start also permits a held resolution retry.
+     pub fn start_stream(&self) {
++        let imp = self.imp();
++        imp.preview_wanted.set(true);
++        if !imp.preview_allowed() {
++            return;
++        }
++        imp.resolution_retry.set(false);
++        if imp.resolution_pending.get() {
++            imp.queue_resolution_update();
++        } else {
++            self.queue_preview_start();
++        }
++    }
++
++    /// The host window uses this during close/finalization to suppress
++    /// reconfiguration and preview starts without stopping an active capture.
++    pub fn set_preview_inhibited(&self, inhibited: bool) {
++        let imp = self.imp();
++        imp.preview_inhibited.set(inhibited);
++        if !inhibited {
++            imp.queue_resolution_update();
++        }
++    }
++
++    /// Whether a still image or video capture has not yet completed.
++    pub fn is_capture_active(&self) -> bool {
++        self.imp().capture_active()
++    }
++
++    /// Record that the page is no longer visible without cutting off capture.
++    pub fn forget_preview_request(&self) {
++        self.imp().preview_wanted.set(false);
++    }
++
++    fn queue_preview_start(&self) {
++        if !self.can_start_preview() || self.imp().preview_start_queued.replace(true) {
++            return;
++        }
+         glib::spawn_future_local(glib::clone!(
+             #[weak(rename_to = obj)]
+             self,
+             async move {
+-                obj.change_state_inner(gst::State::Playing).await;
++                if obj.can_start_preview() {
++                    obj.change_state_inner(gst::State::Playing).await;
++                }
++                obj.imp().preview_start_queued.set(false);
+             }
+         ));
++    }
++
++    fn can_start_preview(&self) -> bool {
++        let imp = self.imp();
++        matches!(self.state(), ViewfinderState::Ready) && self.camera().is_some()
++            && imp.preview_allowed() && !imp.capture_active() && !imp.resolution_pending.get()
++            && !imp.resolution_unavailable.get() && !imp.resolution_retry.get()
+     }
+ 
+     // It is not needed to call this for gst::State::Null.
+@@ -691,6 +960,12 @@
+             .unwrap();
+ 
+         let change_state = receiver.await.unwrap();
++        if state == gst::State::Playing && !self.can_start_preview() {
++            if matches!(change_state, StateChangeState::NotDone) {
++                camerabin.set_locked_state(false);
++            }
++            return;
++        }
+         match change_state {
+             StateChangeState::Equal => {
+                 // Nothing to do, the new state matches the current one.
+@@ -707,6 +982,11 @@
+     }
+ 
+     fn set_camerabin_state(&self, state: gst::State) {
++        // A queued state change may have started before the settings were
++        // applied; recheck after waiting for the earlier GStreamer transition.
++        if state == gst::State::Playing && !self.can_start_preview() {
++            return;
++        }
+         match self.imp().camerabin().set_state(state) {
+             Err(err) => {
+                 log::error!("Could not start camerabin: {err}");
+@@ -723,8 +1003,9 @@
+     ///
+     /// A black frame will be shown after this methods has been called.
+     pub fn stop_stream(&self) {
+-        if let Err(err) = self.imp().camerabin().set_state(gst::State::Null) {
+-            log::error!("Could not pause camerabin: {err}");
++        self.forget_preview_request();
++        if !self.imp().stop_pipeline() {
++            log::error!("Could not stop camerabin");
+             self.imp().set_state(ViewfinderState::Error);
+         } else {
+             log::debug!("Camerabin state successfully set to NULL");
+@@ -757,17 +1038,19 @@
+ 
+     fn on_image_done(&self, file: &gio::File) {
+         self.imp().is_taking_picture.set(false);
+-
+         self.emit_picture_done(Some(file));
++        self.imp().queue_resolution_update();
+     }
+ 
+     fn on_video_done(&self) {
+         self.imp().is_stopping_recording.set(false);
+ 
+-        if let Some(path) = self.imp().is_recording_video.take() {
++        let completed = self.imp().is_recording_video.take();
++        if let Some(path) = completed {
+             self.notify_is_recording();
+             let file = gio::File::for_path(path);
+             self.emit_recording_done(Some(&file));
++            self.imp().queue_resolution_update();
+         }
+     }
+ 
+@@ -779,9 +1062,14 @@
+             err.debug()
+         );
+ 
++        let imp = self.imp();
++        if imp.resolution_pending.get() {
++            // Do not turn a pipeline error into an automatic retry loop.
++            imp.resolution_retry.set(true);
++        }
+         self.cancel_current_operation();
+ 
+-        if self.imp().camerabin().current_state() != gst::State::Playing {
++        if imp.camerabin().current_state() != gst::State::Playing {
+             self.imp().set_state(ViewfinderState::Error);
+         }
+     }
+@@ -792,7 +1080,8 @@
+         if imp.is_taking_picture.replace(false) {
+             self.emit_picture_done(None);
+         }
+-        if imp.is_recording_video.replace(None).is_some() {
++        let recording = imp.is_recording_video.take();
++        if recording.is_some() {
+             self.notify_is_recording();
+             self.emit_recording_done(None);
+         }
+@@ -902,8 +1191,15 @@
+         let capsfilter = gst::ElementFactory::make("capsfilter").build()?;
+         let decodebin3 = gst::ElementFactory::make("decodebin3").build()?;
+         let identity = gst::ElementFactory::make("identity").build()?;
+-
+-        bin.add_many([device_src, &capsfilter, &decodebin3, &identity])?;
++        let rotation = gst::ElementFactory::make("videoflip").build()?;
++        rotation.set_property_from_str("method", "none");
++
++        trace_preview_pad(device_src, "src", "device-out");
++        trace_preview_pad(&identity, "src", "decoded-out");
++        bin.add_many([device_src, &capsfilter, &decodebin3, &identity, &rotation])?;
++        identity.link(&rotation)?;
++        self.imp().front_rotation.set(rotation.clone()).map_err(|_|
++            glib::bool_error!("Camera rotation already configured"))?;
+         gst::Element::link_many([device_src, &capsfilter, &decodebin3])?;
+ 
+         self.imp().capsfilter.set(capsfilter).unwrap();
+@@ -935,7 +1231,7 @@
+             }
+         ));
+ 
+-        let pad = identity.static_pad("src").unwrap();
++        let pad = rotation.static_pad("src").unwrap();
+         let ghost_pad = gst::GhostPad::with_target(&pad)?;
+         ghost_pad.set_active(true)?;
+ 
+@@ -963,11 +1259,15 @@
+             imp.camera_element.set(element).unwrap();
+         }
+ 
+-        if let Some(capsfilter) = imp.capsfilter.get() {
+-            let caps = camera.best_caps();
+-            capsfilter.set_property("caps", &caps);
+-        }
+-
++        // The known lmi front sensor is mounted sideways. Apply the
++        // transform before the preview/photo/video branches split.
++        let is_lmi_front = camera.stable_quality_id().is_some_and(|id|
++            id == "libcamera:/base/soc@0/cci@ac4f000/i2c-bus@1/camera@56"
++            || id == "/base/soc@0/cci@ac4f000/i2c-bus@1/camera@56"
++            || id == "libcamera_input._base_soc_0_cci_ac4f000_i2c-bus_1_camera_56");
++        imp.front_rotation.get().ok_or_else(||
++            glib::bool_error!("Camera rotation element missing"))?
++            .set_property_from_str("method", if is_lmi_front { "counterclockwise" } else { "none" });
+         let is_front_camera = !matches!(camera.location(), crate::CameraLocation::Back);
+         imp.is_front_camera.set(is_front_camera);
+ 
+--- a/data/org.gnome.Snapshot.gschema.xml.in
++++ b/data/org.gnome.Snapshot.gschema.xml.in
+@@ -12,6 +12,17 @@
+     <value nick="vp8webm" value="0" />
+   </enum>
+   <schema path="/org/gnome/Snapshot/" id="@app-id@" gettext-domain="@gettext-package@">
++    <key name="camera-video-quality" type="a{ss}">
++      <default>{}</default>
++      <summary>Camera-specific resolution choices</summary>
++      <description>Requested resolution for each camera using its stable device path. An absent entry uses automatic selection.</description>
++    </key>
++    <key name="video-quality" type="s">
++      <default>''</default>
++      <summary>Video quality used for the recordings</summary>
++      <description>Resolution (and optionally frame rate) requested for the video recordings, for example "1920x1080" or "1920x1080@30". An empty value means that the best quality the camera exposes is used.</description>
++    </key>
++
+     <key name="window-width" type="i">
+       <default>800</default>
+       <summary>Default window width</summary>
+--- a/data/resources/ui/camera_controls.ui
++++ b/data/resources/ui/camera_controls.ui
+@@ -64,5 +64,18 @@
+         </child>
+       </object>
+     </child>
++    <child>
++      <object class="GtkButton">
++        <property name="halign">center</property>
++        <property name="valign">center</property>
++        <property name="icon-name">preferences-system-symbolic</property>
++        <property name="tooltip-text" translatable="yes">Camera Resolution</property>
++        <property name="action-name">win.camera-quality</property>
++        <style>
++          <class name="camerabutton" />
++          <class name="circular" />
++        </style>
++      </object>
++    </child>
+   </template>
+-</interface>
+\ No newline at end of file
++</interface>
+--- a/data/resources/ui/preferences_window.ui
++++ b/data/resources/ui/preferences_window.ui
+@@ -7,7 +7,7 @@
+         <property name="title" translatable="yes">General</property>
+         <property name="icon-name">applications-system-symbolic</property>
+         <child>
+-          <object class="AdwPreferencesGroup">
++          <object class="AdwPreferencesGroup" id="general_group">
+             <property name="title" translatable="yes">General</property>
+             <child>
+               <object class="AdwSwitchRow">
+@@ -26,10 +26,10 @@
+           </object>
+         </child>
+         <child>
+-          <object class="AdwPreferencesGroup">
++          <object class="AdwPreferencesGroup" id="video_group">
+             <property name="title" translatable="yes">Video Recording</property>
+             <child>
+-              <object class="AdwSwitchRow">
++              <object class="AdwSwitchRow" id="audio_row">
+                 <property name="title" translatable="yes">_Record Audio</property>
+                 <property name="action-name">preferences-window.enable-audio-recording</property>
+                 <property name="use-underline">True</property>
+--- a/src/application.rs
++++ b/src/application.rs
+@@ -125,7 +125,19 @@
+ 
+     fn setup_gactions(&self) {
+         let actions = [gio::ActionEntryBuilder::new("quit")
+-            .activate(|app: &Self, _, _| app.quit())
++            .activate(|app: &Self, _, _| {
++                let window = app.active_window().and_downcast::<crate::Window>()
++                    .or_else(|| {
++                        app.windows().into_iter()
++                            .find_map(|window| window.downcast::<crate::Window>().ok())
++                    });
++                if let Some(window) = window {
++                    // Ctrl+Q must use the same path as the close button.
++                    window.close();
++                } else {
++                    app.quit();
++                }
++            })
+             .build()];
+ 
+         self.add_action_entries(actions);
+--- a/src/widgets/camera.rs
++++ b/src/widgets/camera.rs
+@@ -30,6 +30,7 @@
+     #[properties(wrapper_type = super::Camera)]
+     pub struct Camera {
+         pub selection: gtk::SingleSelection,
++        pub(super) selection_syncing: Cell<bool>,
+         pub provider: OnceCell<aperture::DeviceProvider>,
+         pub players: RefCell<Option<gtk::MediaFile>>,
+         settings: OnceCell<gio::Settings>,
+@@ -94,6 +95,11 @@
+     #[gtk::template_callbacks]
+     impl Camera {
+         fn set_capture_mode(&self, capture_mode: crate::CaptureMode) {
++            if self.obj().root().and_downcast::<crate::Window>()
++                .is_some_and(|window| window.is_finalizing_close())
++            {
++                return;
++            }
+             if capture_mode != self.capture_mode.replace(capture_mode) {
+                 match capture_mode {
+                     CaptureMode::Picture => {
+@@ -233,6 +239,9 @@
+                 #[weak]
+                 obj,
+                 move |selection| {
++                    if obj.imp().selection_syncing.get() {
++                        return;
++                    }
+                     if let Some(selected_item) = selection.selected_item() {
+                         let camera = selected_item.downcast::<aperture::Camera>().ok();
+ 
+@@ -310,6 +319,9 @@
+ }
+ 
+ impl Camera {
++    pub(super) fn resolution_viewfinder(&self) -> &aperture::Viewfinder {
++        &self.imp().viewfinder
++    }
+     pub fn new() -> Self {
+         Self::default()
+     }
+@@ -392,6 +404,14 @@
+         Ok(())
+     }
+ 
++    pub(super) fn request_stop_for_close(&self) -> Result<(), aperture::CaptureError> {
++        match self.imp().viewfinder.stop_recording() {
++            // The shutter may already have requested the very same stop.
++            Err(aperture::CaptureError::StopRecordingInProgress) => Ok(()),
++            result => result,
++        }
++    }
++
+     pub fn stop_recording(&self) {
+         let imp = self.imp();
+         if matches!(imp.viewfinder.state(), aperture::ViewfinderState::Ready)
+@@ -407,13 +427,14 @@
+         let imp = self.imp();
+         let window = self.root().and_downcast::<crate::Window>().unwrap();
+ 
+-        // We enable the shutter whenever picture-stored is emitted.
+-        window.set_shutter_enabled(false);
+-
+         let filename = utils::picture_file_name(format);
+         let path = utils::pictures_dir()?.join(filename);
+ 
++        // A synchronous error will not emit picture-done. Only disable the
++        // shutter after acceptance; completion is dispatched by the bus watch
++        // on this same main context, after the current call returns.
+         imp.viewfinder.take_picture(path)?;
++        window.set_shutter_enabled(false);
+         imp.flash_bin.flash();
+ 
+         let settings = imp.settings();
+@@ -439,18 +460,40 @@
+     }
+ 
+     fn set_camera_inner(&self, camera: Option<aperture::Camera>) {
+-        let imp = self.imp();
+-
+-        if let Some(ref camera) = camera {
+-            let id = id_from_pw(camera);
+-            imp.settings().set_string("last-camera-id", &id).unwrap();
+-        }
+-
+-        if imp.viewfinder.is_recording() {
+-            self.stop_recording();
+-        }
+-
+-        imp.viewfinder.set_camera(camera);
++        if self.root().and_downcast::<crate::Window>()
++            .is_some_and(|window| window.is_finalizing_close())
++        {
++            return;
++        }
++        let imp = self.imp();
++
++        // A camera choice is not a request to stop an existing recording.
++        // Leave the selected row on the actual device when switching is refused.
++        if !imp.viewfinder.is_recording() {
++            imp.viewfinder.set_camera(camera.clone());
++            if imp.viewfinder.camera() == camera
++                && matches!(imp.viewfinder.state(), aperture::ViewfinderState::Ready)
++            {
++                if let (Some(camera), Some(provider)) = (camera, imp.provider.get()) {
++                    let id = id_from_pw(&camera);
++                    // The compatibility identifier is a display name. Do not
++                    // persist an ambiguous name as if it were a stable ID.
++                    let matches = (0..provider.n_items())
++                        .filter_map(|pos| provider.camera(pos))
++                        .filter(|candidate| id_from_pw(candidate).as_str() == id.as_str())
++                        .take(2)
++                        .count();
++                    let stored = if matches == 1 { id.as_str() } else { "" };
++                    if let Err(err) = imp.settings().set_string("last-camera-id", stored) {
++                        log::warn!("Could not store the configured camera: {err}");
++                    }
++                }
++            }
++        }
++
++        if let Some(provider) = imp.provider.get() {
++            self.update_cameras_button(provider);
++        }
+     }
+ 
+     fn play_shutter_sound(&self) {
+@@ -515,17 +558,24 @@
+                 if let Some(file) = file {
+                     gallery.add_image(file);
+                 }
++                window.visibility_capture_finished(file.is_some());
+             }
+         ));
+         imp.viewfinder.connect_recording_done(glib::clone!(
+             #[weak]
+             gallery,
++            #[weak(rename_to = obj)]
++            self,
+             move |_, file| {
+                 if let Some(file) = file {
+                     gallery.add_video(file);
+                 } else {
+                     log::error!("Didn't find any file when recording finished!");
+                 }
++                if let Some(window) = obj.root().and_downcast::<crate::Window>() {
++                    window.recording_close_finished(file.is_some());
++                    window.visibility_capture_finished(file.is_some());
++                }
+             }
+         ));
+         imp.camera_controls.set_gallery(&gallery);
+@@ -539,6 +589,14 @@
+         self.imp().viewfinder.start_stream();
+     }
+ 
++    pub(super) fn set_preview_inhibited(&self, inhibited: bool) {
++        self.imp().viewfinder.set_preview_inhibited(inhibited);
++    }
++
++    pub(super) fn forget_preview_request(&self) {
++        self.imp().viewfinder.forget_preview_request();
++    }
++
+     pub fn toggle_guidelines(&self) {
+         let imp = self.imp();
+ 
+@@ -548,6 +606,10 @@
+ 
+     pub fn is_recording_active(&self) -> bool {
+         self.imp().viewfinder.is_recording()
++    }
++
++    pub(super) fn is_capture_active(&self) -> bool {
++        self.imp().viewfinder.is_capture_active()
+     }
+ 
+     fn update_cameras_button(&self, provider: &aperture::DeviceProvider) {
+@@ -572,7 +634,11 @@
+             })
+             .map(|(pos, _cam)| pos)
+         {
+-            imp.selection.set_selected(pos as u32);
++            if imp.selection.selected() != pos as u32 {
++                imp.selection_syncing.set(true);
++                imp.selection.set_selected(pos as u32);
++                imp.selection_syncing.set(false);
++            }
+         }
+     }
+ 
+--- a/src/widgets/preferences_window.rs
++++ b/src/widgets/preferences_window.rs
+@@ -1,20 +1,36 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ use adw::prelude::*;
+ use adw::subclass::prelude::*;
+-use gtk::CompositeTemplate;
++use gtk::{CompositeTemplate, TemplateChild};
+ use gtk::{gio, glib};
+ 
++use gettextrs::gettext;
++
+ use crate::config;
+ 
+ mod imp {
+-    use std::cell::OnceCell;
++    use std::cell::{Cell, OnceCell, RefCell};
+ 
+     use super::*;
+ 
+     #[derive(Debug, Default, CompositeTemplate)]
+     #[template(resource = "/org/gnome/Snapshot/ui/preferences_window.ui")]
+     pub struct PreferencesWindow {
+-        settings: OnceCell<gio::Settings>,
++        #[template_child]
++        pub video_group: TemplateChild<adw::PreferencesGroup>,
++        #[template_child]
++        pub general_group: TemplateChild<adw::PreferencesGroup>,
++        #[template_child]
++        pub audio_row: TemplateChild<adw::SwitchRow>,
++
++        pub(super) settings: OnceCell<gio::Settings>,
++        pub(super) resolution_row: OnceCell<adw::ComboRow>,
++        pub(super) resolution_values: RefCell<Vec<String>>,
++        pub(super) displayed_camera: RefCell<Option<aperture::Camera>>,
++        pub(super) rebuilding_resolution: Cell<bool>,
++        pub(super) camera_watch: RefCell<Option<(glib::WeakRef<aperture::Viewfinder>, glib::SignalHandlerId)>>,
++        pub(super) resolution_watch: RefCell<Option<glib::SignalHandlerId>>,
++        pub(super) resolution_refresh: RefCell<Option<glib::SourceId>>,
+     }
+ 
+     #[glib::object_subclass]
+@@ -32,7 +48,32 @@
+         }
+     }
+ 
++    impl PreferencesWindow {
++        fn disconnect_resolution_watches(&self) {
++            if let Some(id) = self.resolution_refresh.take() {
++                id.remove();
++            }
++            if let Some((viewfinder, handler)) = self.camera_watch.take() {
++                if let Some(viewfinder) = viewfinder.upgrade() {
++                    viewfinder.disconnect(handler);
++                }
++            }
++            if let (Some(settings), Some(handler)) = (self.settings.get(), self.resolution_watch.take()) {
++                settings.disconnect(handler);
++            }
++            if let Some(row) = self.resolution_row.get() {
++                row.set_sensitive(false);
++            }
++            self.displayed_camera.replace(None);
++            self.resolution_values.borrow_mut().clear();
++        }
++    }
++
+     impl ObjectImpl for PreferencesWindow {
++        fn dispose(&self) {
++            self.disconnect_resolution_watches();
++        }
++
+         fn constructed(&self) {
+             self.parent_constructed();
+ 
+@@ -55,7 +96,12 @@
+     }
+ 
+     impl WidgetImpl for PreferencesWindow {}
+-    impl AdwDialogImpl for PreferencesWindow {}
++    impl AdwDialogImpl for PreferencesWindow {
++        fn closed(&self) {
++            self.disconnect_resolution_watches();
++            self.parent_closed();
++        }
++    }
+     impl PreferencesDialogImpl for PreferencesWindow {}
+ }
+ 
+@@ -64,6 +110,179 @@
+         @extends gtk::Widget, adw::Dialog, adw::PreferencesDialog;
+ }
+ 
++impl PreferencesWindow {
++    pub(super) fn camera_quality_only(&self) {
++        self.imp().general_group.set_visible(false);
++        self.imp().audio_row.set_visible(false);
++        self.imp().video_group.set_title(&gettext("Selected Camera"));
++    }
++
++    /// Follow the active source while this dialog is open.
++    pub(super) fn bind_video_quality(&self, viewfinder: &aperture::Viewfinder) {
++        let imp = self.imp();
++        if imp.resolution_row.get().is_some() {
++            return;
++        }
++
++        let row = adw::ComboRow::new();
++        row.set_title(&gettext("Camera _Resolution"));
++        row.set_use_underline(true);
++        imp.resolution_row.set(row.clone()).unwrap();
++        imp.video_group.add(&row);
++
++        let settings = imp.settings.get().unwrap();
++        let camera_handler = viewfinder.connect_notify_local(Some("camera"), glib::clone!(
++            #[weak(rename_to = dialog)]
++            self,
++            move |viewfinder, _| {
++                dialog.queue_video_quality_refresh(viewfinder, true);
++            }
++        ));
++        imp.camera_watch.replace(Some((viewfinder.downgrade(), camera_handler)));
++
++        let source = viewfinder.clone();
++        let setting_handler = settings.connect_changed(Some("camera-video-quality"), glib::clone!(
++            #[weak(rename_to = dialog)]
++            self,
++            #[weak]
++            source,
++            move |_, _| {
++                dialog.queue_video_quality_refresh(&source, false);
++            }
++        ));
++        imp.resolution_watch.replace(Some(setting_handler));
++
++        let source = viewfinder.clone();
++        row.connect_notify_local(Some("selected"), glib::clone!(
++            #[weak(rename_to = dialog)]
++            self,
++            #[weak]
++            source,
++            move |row, _| {
++                let imp = dialog.imp();
++                if imp.rebuilding_resolution.get() || !row.is_sensitive() {
++                    return;
++                }
++                let active = source.camera();
++                let same_camera = active.as_ref() == imp.displayed_camera.borrow().as_ref();
++                if !same_camera {
++                    // Ignore a row index from a camera being replaced.
++                    dialog.queue_video_quality_refresh(&source, true);
++                    return;
++                }
++                let choice = imp.resolution_values.borrow().get(row.selected() as usize).cloned();
++                // Do not keep a RefCell borrow: GSettings can notify synchronously.
++                let Some(choice) = choice else { return; };
++                let settings = imp.settings.get().unwrap();
++                if let Some(camera) = active {
++                    if camera.stored_quality(settings).as_deref() != Some(choice.as_str()) {
++                        if let Err(err) = camera.set_stored_quality(settings, &choice) {
++                            log::warn!("Could not save camera resolution: {err}");
++                        }
++                    }
++                }
++            }
++        ));
++
++        self.refresh_video_quality(viewfinder.camera());
++    }
++
++    fn queue_video_quality_refresh(&self, viewfinder: &aperture::Viewfinder, camera_changed: bool) {
++        let imp = self.imp();
++        if imp.camera_watch.borrow().is_none() {
++            return;
++        }
++        if camera_changed {
++            if let Some(row) = imp.resolution_row.get() {
++                row.set_sensitive(false);
++            }
++        }
++        if imp.resolution_refresh.borrow().is_some() {
++            return;
++        }
++        let source = viewfinder.downgrade();
++        let id = glib::idle_add_local_once(glib::clone!(
++            #[weak(rename_to = dialog)]
++            self,
++            move || {
++                let imp = dialog.imp();
++                imp.resolution_refresh.take();
++                // Use the newest camera and setting after ComboRow finishes
++                // its ongoing selection notification.
++                if let Some(viewfinder) = source.upgrade() {
++                    dialog.refresh_video_quality(viewfinder.camera());
++                } else {
++                    dialog.refresh_video_quality(None);
++                }
++            }
++        ));
++        imp.resolution_refresh.replace(Some(id));
++    }
++
++    fn refresh_video_quality(&self, camera: Option<aperture::Camera>) {
++        use aperture::quality::ResolutionStatus;
++
++        let imp = self.imp();
++        let Some(row) = imp.resolution_row.get() else { return; };
++        if imp.rebuilding_resolution.get() {
++            return;
++        }
++        let choice = camera.as_ref().and_then(|camera| camera.stored_quality(imp.settings.get().unwrap()));
++        let stored = choice.clone().unwrap_or_default();
++        let desired = aperture::quality::parse_quality(&stored);
++        let qualities = camera.as_ref().map(|camera| camera.qualities()).unwrap_or_default();
++        let status = camera.as_ref().map(|camera| camera.select_resolution(desired.as_ref()).status);
++        let enabled = choice.is_some() && !matches!(status, None | Some(ResolutionStatus::Unavailable));
++        let subtitle = match status {
++            None => gettext("No active camera"),
++            _ if choice.is_none() => gettext("Camera identity unavailable"),
++            Some(ResolutionStatus::Unavailable) => gettext("No compatible camera format"),
++            Some(ResolutionStatus::UnknownCapabilities) => gettext("Camera capabilities unknown"),
++            _ => gettext("Also affects the viewfinder and photos"),
++        };
++
++        let mut labels = vec![gettext("Automatic")];
++        let mut values = vec![String::new()];
++        for quality in &qualities {
++            let label = quality.label();
++            labels.push(label.clone());
++            values.push(label);
++        }
++        let exact_index = desired
++            .and_then(|quality| qualities.iter().position(|q| *q == quality))
++            .map(|index| index + 1);
++        let selected = if stored.trim().is_empty() {
++            0
++        } else if let Some(index) =
++            exact_index.filter(|_| status == Some(ResolutionStatus::Requested))
++        {
++            index
++        } else {
++            let reason = match (desired, status) {
++                (None, _) => gettext("Invalid setting: using automatic selection"),
++                (_, Some(ResolutionStatus::Fallback)) => gettext("Unavailable: using automatic selection"),
++                (_, Some(ResolutionStatus::Requested)) => gettext("Requested mode outside the fixed list"),
++                (_, Some(ResolutionStatus::Unavailable)) => gettext("No compatible camera format"),
++                _ => gettext("Saved request not verified"),
++            };
++            labels.push(format!("{stored} — {reason}"));
++            values.push(stored);
++            labels.len() - 1
++        };
++        let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
++        let model = gtk::StringList::new(&label_refs);
++
++        imp.rebuilding_resolution.set(true);
++        imp.displayed_camera.replace(camera);
++        imp.resolution_values.replace(values);
++        row.set_subtitle(&subtitle);
++        row.set_model(Some(&model));
++        row.set_selected(selected as u32);
++        row.set_sensitive(enabled);
++        imp.rebuilding_resolution.set(false);
++    }
++}
++
+ impl Default for PreferencesWindow {
+     fn default() -> Self {
+         glib::Object::new()
+--- a/src/widgets/window.rs
++++ b/src/widgets/window.rs
+@@ -1,4 +1,6 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
++use std::time::Duration;
++
+ use adw::prelude::*;
+ use gettextrs::gettext;
+ use gtk::subclass::prelude::*;
+@@ -8,6 +10,28 @@
+ use crate::utils;
+ use crate::Application;
+ use crate::CaptureMode;
++
++// A UX deadline for this candidate, not an estimate of encoder completion time.
++const RECORDING_CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
++
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++enum RecordingClose {
++    #[default]
++    Idle,
++    Waiting,
++    Ready,
++}
++
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++enum FrontVisibility {
++    #[default]
++    Up,
++    WaitingCapture,
++    ToDown,
++    Down,
++    ToUp,
++    Blocked,
++}
+ 
+ mod imp {
+     use std::cell::{Cell, RefCell};
+@@ -38,6 +62,10 @@
+         pub is_active_handle: RefCell<Option<glib::SignalHandlerId>>,
+ 
+         pub inhibit_cookie: Cell<Option<u32>>,
++        pub(super) recording_close: Cell<RecordingClose>,
++        pub(super) recording_close_timeout: RefCell<Option<glib::SourceId>>,
++        pub(super) front_visibility: Cell<FrontVisibility>,
++        pub(super) front_sequence: Cell<u64>,
+     }
+ 
+     impl Default for Window {
+@@ -55,6 +83,10 @@
+                 is_active_handle: Default::default(),
+ 
+                 inhibit_cookie: Default::default(),
++                recording_close: Default::default(),
++                recording_close_timeout: Default::default(),
++                front_visibility: Default::default(),
++                front_sequence: Default::default(),
+             }
+         }
+     }
+@@ -64,6 +96,12 @@
+         #[template_callback]
+         fn on_camera_page_hidden(&self) {
+             let obj = self.obj();
++            if obj.is_finalizing_close() {
++                // A navigation transition must not tear down the pending muxer,
++                // or let the finalization callback restart a hidden preview.
++                self.camera.forget_preview_request();
++                return;
++            }
+ 
+             if self.camera.is_recording_active() {
+                 self.camera.stop_recording();
+@@ -116,6 +154,9 @@
+                 window.show_about_dialog();
+             });
+             klass.install_action("win.toggle-gallery", None, move |window, _, _| {
++                if window.is_finalizing_close() {
++                    return;
++                }
+                 let imp = window.imp();
+ 
+                 if imp
+@@ -137,6 +178,9 @@
+             klass.install_action("win.preferences", None, move |window, _, _| {
+                 window.show_preferences_window();
+             });
++            klass.install_action("win.camera-quality", None, move |window, _, _| {
++                window.show_camera_quality_window();
++            });
+         }
+ 
+         fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
+@@ -145,6 +189,12 @@
+     }
+ 
+     impl ObjectImpl for Window {
++        fn dispose(&self) {
++            if let Some(id) = self.recording_close_timeout.take() {
++                id.remove();
++            }
++        }
++
+         fn constructed(&self) {
+             self.parent_constructed();
+ 
+@@ -205,6 +255,12 @@
+                 ));
+             });
+             self.is_active_handle.replace(Some(is_active_handle));
++
++            // Enabled only by the isolated supervised front-camera session.
++            // Ordinary Snapshot launches never depend on the motor service.
++            if std::env::var_os("LMI_FRONT_VISIBILITY_SOCKET").is_some() {
++                obj.connect_is_active_notify(|window| window.update_front_visibility());
++            }
+         }
+     }
+ 
+@@ -214,12 +270,35 @@
+         fn close_request(&self) -> glib::Propagation {
+             let window = self.obj();
+ 
++            if self.recording_close.get() == RecordingClose::Waiting {
++                return glib::Propagation::Stop;
++            }
++            if self.camera.is_recording_active() {
++                window.begin_recording_close();
++                return glib::Propagation::Stop;
++            }
++            self.recording_close.set(RecordingClose::Idle);
++            window.countdown_cancel();
++
+             if let Err(err) = window.save_window_size() {
+                 log::warn!("Failed to save window state, {err:?}");
+             }
+ 
+-            // Pass close request on to the parent
+-            self.parent_close_request()
++            let app = window.application();
++            let last_window = app.as_ref().is_some_and(|app| app.windows().len() == 1);
++            self.camera.set_preview_inhibited(true);
++            let result = self.parent_close_request();
++            if matches!(result, glib::Propagation::Stop) {
++                self.camera.set_preview_inhibited(false);
++            }
++            // Preserve the supervised quit behavior only after an accepted,
++            // finalized close, and never quit some other application window.
++            if last_window && matches!(result, glib::Propagation::Proceed) {
++                if let Some(app) = app {
++                    app.quit();
++                }
++            }
++            result
+         }
+     }
+ 
+@@ -236,6 +315,192 @@
+ impl Window {
+     pub fn new(app: &Application) -> Self {
+         glib::Object::builder().property("application", app).build()
++    }
++
++    pub(super) fn visibility_capture_finished(&self, success: bool) {
++        if std::env::var_os("LMI_FRONT_VISIBILITY_SOCKET").is_some() {
++            if !success && self.imp().front_visibility.get() == FrontVisibility::WaitingCapture {
++                self.block_front_visibility();
++                return;
++            }
++            self.update_front_visibility();
++        }
++    }
++
++    fn block_front_visibility(&self) {
++        self.imp().front_visibility.set(FrontVisibility::Blocked);
++        self.imp().camera.set_preview_inhibited(true);
++        self.set_shutter_enabled(false);
++        self.send_toast(&gettext("Front camera position not confirmed"));
++    }
++
++    fn update_front_visibility(&self) {
++        if self.is_finalizing_close() {
++            return;
++        }
++        let imp = self.imp();
++        match (self.is_active(), imp.front_visibility.get()) {
++            (false, FrontVisibility::Up) => {
++                imp.front_visibility.set(FrontVisibility::WaitingCapture);
++                imp.camera.set_preview_inhibited(true);
++                self.set_shutter_enabled(false);
++                self.countdown_cancel();
++                if imp.camera.is_recording_active() {
++                    if let Err(err) = imp.camera.request_stop_for_close() {
++                        log::warn!("Could not finish background recording: {err}");
++                        self.block_front_visibility();
++                        return;
++                    }
++                }
++                self.update_front_visibility();
++            }
++            (active, FrontVisibility::WaitingCapture) if !imp.camera.is_capture_active() => {
++                if active {
++                    imp.front_visibility.set(FrontVisibility::Up);
++                    imp.camera.set_preview_inhibited(false);
++                    imp.camera.start_stream();
++                    self.set_shutter_enabled(true);
++                } else {
++                    imp.camera.stop_stream();
++                    imp.front_visibility.set(FrontVisibility::ToDown);
++                    self.front_visibility_request("background-ready");
++                }
++            }
++            (true, FrontVisibility::Down) => {
++                imp.front_visibility.set(FrontVisibility::ToUp);
++                self.front_visibility_request("foreground-request");
++            }
++            _ => (),
++        }
++    }
++
++    fn front_visibility_request(&self, event: &'static str) {
++        use std::io::{Read, Write};
++        use std::os::unix::net::UnixStream;
++        use std::sync::mpsc;
++
++        let Some(path) = std::env::var_os("LMI_FRONT_VISIBILITY_SOCKET") else {
++            self.block_front_visibility();
++            return;
++        };
++        let Ok(nonce) = std::env::var("LMI_FRONT_VISIBILITY_NONCE") else {
++            self.block_front_visibility();
++            return;
++        };
++        if nonce.len() != 32 || !nonce.bytes().all(|b| b.is_ascii_hexdigit()) {
++            self.block_front_visibility();
++            return;
++        }
++        let Some(sequence) = self.imp().front_sequence.get().checked_add(1) else {
++            self.block_front_visibility();
++            return;
++        };
++        self.imp().front_sequence.set(sequence);
++        let (sender, receiver) = mpsc::sync_channel(1);
++        std::thread::spawn(move || {
++            let result = (|| -> std::io::Result<bool> {
++                let mut stream = UnixStream::connect(path)?;
++                stream.set_read_timeout(Some(Duration::from_secs(25)))?;
++                stream.set_write_timeout(Some(Duration::from_secs(2)))?;
++                writeln!(stream, "{{\"nonce\":\"{nonce}\",\"sequence\":{sequence},\"event\":\"{event}\"}}")?;
++                let mut response = Vec::new();
++                stream.take(32).read_to_end(&mut response)?;
++                Ok(response == b"ok\n")
++            })();
++            let _ = sender.send(result.unwrap_or(false));
++        });
++        let weak = self.downgrade();
++        glib::timeout_add_local(Duration::from_millis(100), move || {
++            let Some(window) = weak.upgrade() else { return glib::ControlFlow::Break; };
++            match receiver.try_recv() {
++                Ok(true) => {
++                    let imp = window.imp();
++                    match imp.front_visibility.get() {
++                        FrontVisibility::ToDown => imp.front_visibility.set(FrontVisibility::Down),
++                        FrontVisibility::ToUp => {
++                            imp.front_visibility.set(FrontVisibility::Up);
++                            if window.is_active() {
++                                imp.camera.set_preview_inhibited(false);
++                                imp.camera.start_stream();
++                                window.set_shutter_enabled(true);
++                            }
++                        }
++                        _ => { window.block_front_visibility(); return glib::ControlFlow::Break; }
++                    }
++                    window.update_front_visibility();
++                    glib::ControlFlow::Break
++                }
++                Err(mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
++                Ok(false) | Err(mpsc::TryRecvError::Disconnected) => {
++                    window.block_front_visibility();
++                    glib::ControlFlow::Break
++                }
++            }
++        });
++    }
++
++    pub(super) fn is_finalizing_close(&self) -> bool {
++        self.imp().recording_close.get() != RecordingClose::Idle
++    }
++
++    fn begin_recording_close(&self) {
++        let imp = self.imp();
++        // Install the state and deadline first, even if the request runs a
++        // signal handler reentrantly before returning.
++        imp.recording_close.set(RecordingClose::Waiting);
++        imp.camera.set_preview_inhibited(true);
++        self.countdown_cancel();
++        self.send_toast(&gettext("Finishing video recording…"));
++        let id = glib::timeout_add_local_once(
++            RECORDING_CLOSE_TIMEOUT,
++            glib::clone!(
++                #[weak(rename_to = window)]
++                self,
++                move || {
++                    // This source is firing; don't remove it again.
++                    window.imp().recording_close_timeout.take();
++                    window.recording_close_finished(false);
++                }
++            ),
++        );
++        imp.recording_close_timeout.replace(Some(id));
++
++        if let Err(err) = imp.camera.request_stop_for_close() {
++            log::warn!("Could not stop recording before closing: {err}");
++            self.recording_close_finished(false);
++        }
++    }
++
++    pub(super) fn recording_close_finished(&self, has_file: bool) {
++        let imp = self.imp();
++        if imp.recording_close.get() != RecordingClose::Waiting {
++            // A late completion after a timeout must not quit the window.
++            return;
++        }
++        if let Some(id) = imp.recording_close_timeout.take() {
++            id.remove();
++        }
++
++        if !has_file {
++            imp.recording_close.set(RecordingClose::Idle);
++            imp.camera.set_preview_inhibited(false);
++            self.send_toast(&gettext("Video finalization was not confirmed. Window kept open."));
++            log::warn!("Window close deferred: video finalization not confirmed");
++            return;
++        }
++
++        imp.recording_close.set(RecordingClose::Ready);
++        // Let the gallery and the recording-done emission unwind before
++        // closing the window or stopping the app's main loop.
++        glib::idle_add_local_once(glib::clone!(
++            #[weak(rename_to = window)]
++            self,
++            move || {
++                if window.imp().recording_close.get() == RecordingClose::Ready {
++                    window.close();
++                }
++            }
++        ));
+     }
+ 
+     fn setup_gactions(&self) {
+@@ -368,6 +633,9 @@
+     }
+ 
+     async fn shutter_action(&self) -> anyhow::Result<()> {
++        if self.is_finalizing_close() {
++            return Ok(());
++        }
+         let imp = self.imp();
+ 
+         if matches!(self.capture_mode(), CaptureMode::Video) {
+@@ -400,6 +668,9 @@
+     }
+ 
+     async fn on_take_picture(&self) -> anyhow::Result<()> {
++        if self.is_finalizing_close() {
++            return Ok(());
++        }
+         let imp = self.imp();
+         if imp.camera.is_recording_active() {
+             self.shutter_action().await?;
+@@ -431,6 +702,16 @@
+         preferences.present(Some(self));
+     }
+ 
++    fn show_camera_quality_window(&self) {
++        if self.visible_dialog().is_some() {
++            return;
++        }
++        let preferences = crate::PreferencesWindow::default();
++        preferences.camera_quality_only();
++        preferences.bind_video_quality(self.imp().camera.resolution_viewfinder());
++        preferences.present(Some(self));
++    }
++
+     pub fn send_toast(&self, text: &str) {
+         let toast = adw::Toast::new(text);
+         self.imp().toast_overlay.add_toast(toast);

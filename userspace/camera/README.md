@@ -4,6 +4,7 @@ La caméra arrière a produit des images, mais l’aperçu peut devenir noir et 
 
 - [Checklist caméras et derniers essais](../../docs/status/CAMERA-CHECKLIST.md).
 - [Éléments locaux encore à intégrer au dépôt](../../docs/status/PUBLICATION-AUDIT.md).
+- [Source et patchs de la candidate Snapshot 48](snapshot-lmi-20261222/README.md).
 
 - [Essai du capteur avant et du mécanisme](../../docs/validation/lmi-front-camera-motor-image-2026-12-06.md).
 - [Correctifs expérimentaux de l’application](snapshot-quality-candidate/README.md).
