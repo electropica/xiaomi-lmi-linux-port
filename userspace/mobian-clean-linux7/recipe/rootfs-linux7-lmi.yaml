@@ -115,13 +115,8 @@ actions:
     source: overlays/lmi-retroarch/
     destination: /var/lib/lmi-image-staging/lmi-retroarch/
 
-  - action: overlay
-    description: Stage optional privately supplied game ROM
-    source: overlays/lmi-private-games/
-    destination: /var/lib/lmi-image-staging/lmi-private-games/
-
   - action: run
-    description: Configure touchscreen Doom and remove preinstalled games
+    description: Configure RetroArch touch controls and remove selected preinstalled games
     chroot: true
     script: scripts/setup-lmi-retroarch.sh {{ $username }}
 

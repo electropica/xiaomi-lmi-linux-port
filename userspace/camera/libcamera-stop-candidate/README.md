@@ -14,4 +14,10 @@ Récupérer et vérifier auprès de Debian la source signée `libcamera_0.4.0-7.
 e1e1a9a0726cf7e446926ac849018a02f9b497951062e1982be761a039ce6271  libcamera_0.4.0-7.debian.tar.xz
 ```
 
-Depuis ce répertoire : `sh prepare-source.sh /chemin/source-debian-extraite /chemin/candidate`. Les dix fichiers d'entrée sont vérifiés et le patch appliqué sans fuzz. Cette préparation ne compile pas et ne reconstruit pas les paquets : la recette de build autonome, la vérification complète de l'ABI et la procédure d'installation restent à finaliser.
+Depuis ce répertoire : `sh prepare-source.sh /chemin/source-debian-extraite /chemin/candidate`. Les dix fichiers d'entrée sont vérifiés et le patch appliqué sans fuzz. Cette préparation ne compile pas.
+
+## Construire dans un environnement isolé ARM64
+
+Installer au préalable les dépendances Debian indiquées dans `debian/control`, ainsi que les outils Debian de construction, Meson, Ninja et Python, puis lancer `bash build-source-arm64.sh /chemin/candidate /chemin/build-neuf`. La recette vérifie les dépendances, construit des paquets locaux avec `-Werror`, lance le test `message` et refuse un journal contenant des warnings ou erreurs. Elle n'installe rien. Une diversion libc dans l'environnement peut produire des warnings d'empaquetage et faire échouer la vérification ; il faut alors corriger l'environnement, pas masquer les messages.
+
+Cette recette autonome est adaptée du build local, mais **n'a pas encore été exécutée de bout en bout sur un environnement vierge** et ne fige pas les dépendances système. Elle ne remplace ni la vérification complète de l'ABI ni une procédure d'installation et de retour arrière validée.

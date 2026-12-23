@@ -213,8 +213,8 @@ for package in supertuxkart supertuxkart-data gnome-chess; do
     ! dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null | grep -qx installed || fail "$package remains installed"
 done
 [ -f /home/mobian/.local/share/retroarch/lmi-retropad-20261220/retropad/retropad.cfg ] || fail "touch overlay missing"
-[ -f /home/mobian/.local/share/applications/doom-snes-tactile.desktop ] || fail "Doom launcher missing"
-ok "RetroArch and touch controls present; private ROM is optional"
+[ -f /home/mobian/.local/share/applications/retroarch-tactile.desktop ] || fail "RetroArch touch launcher missing"
+ok "RetroArch and touch controls present"
 
 echo
 echo "LMI_IMAGE_VERIFIED"

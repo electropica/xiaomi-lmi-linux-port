@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=RetroArch tactile
+Comment=Émulation avec commandes tactiles
+Exec=/usr/bin/retroarch --appendconfig /home/mobian/.local/share/retroarch/lmi-retropad-20261220/touch.cfg
+Icon=retroarch
+Terminal=false
+Categories=Game;Emulator;
