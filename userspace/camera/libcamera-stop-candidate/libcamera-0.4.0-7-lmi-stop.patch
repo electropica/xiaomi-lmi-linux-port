@@ -1,0 +1,354 @@
+--- a/include/libcamera/base/thread.h
++++ b/include/libcamera/base/thread.h
+@@ -48,6 +48,7 @@
+ 	EventDispatcher *eventDispatcher();
+ 
+ 	void dispatchMessages(Message::Type type = Message::Type::None);
++	void dispatchMessages(Message::Type type, Object *receiver);
+ 
+ protected:
+ 	int exec();
+--- a/include/libcamera/internal/software_isp/software_isp.h
++++ b/include/libcamera/internal/software_isp/software_isp.h
+@@ -7,6 +7,7 @@
+ 
+ #pragma once
+ 
++#include <deque>
+ #include <functional>
+ #include <initializer_list>
+ #include <map>
+@@ -18,6 +19,7 @@
+ 
+ #include <libcamera/base/class.h>
+ #include <libcamera/base/log.h>
++#include <libcamera/base/object.h>
+ #include <libcamera/base/signal.h>
+ #include <libcamera/base/thread.h>
+ 
+@@ -43,7 +45,7 @@
+ 
+ LOG_DECLARE_CATEGORY(SoftwareIsp)
+ 
+-class SoftwareIsp
++class SoftwareIsp : public Object
+ {
+ public:
+ 	SoftwareIsp(PipelineHandler *pipe, const CameraSensor *sensor,
+@@ -99,6 +101,8 @@
+ 	DmaBufAllocator dmaHeap_;
+ 
+ 	std::unique_ptr<ipa::soft::IPAProxySoft> ipa_;
++	std::deque<FrameBuffer *> queuedInputBuffers_;
++	std::deque<FrameBuffer *> queuedOutputBuffers_;
+ };
+ 
+ } /* namespace libcamera */
+--- a/src/ipa/libipa/camera_sensor_helper.cpp
++++ b/src/ipa/libipa/camera_sensor_helper.cpp
+@@ -609,6 +609,14 @@
+ };
+ REGISTER_CAMERA_SENSOR_HELPER("imx477", CameraSensorHelperImx477)
+ 
++/* Experimental model for OV13B10; verify on hardware. */
++class CameraSensorHelperOv13b10 : public CameraSensorHelper
++{
++public:
++    CameraSensorHelperOv13b10() { gain_ = AnalogueGainLinear{ 1, 0, 0, 128 }; }
++};
++REGISTER_CAMERA_SENSOR_HELPER("ov13b10", CameraSensorHelperOv13b10)
++
+ class CameraSensorHelperOv2685 : public CameraSensorHelper
+ {
+ public:
+--- a/src/ipa/simple/algorithms/awb.cpp
++++ b/src/ipa/simple/algorithms/awb.cpp
+@@ -46,9 +46,9 @@
+ 	const uint64_t nPixels = std::accumulate(
+ 		histogram.begin(), histogram.end(), 0);
+ 	const uint64_t offset = blackLevel * nPixels;
+-	const uint64_t sumR = stats->sumR_ - offset / 4;
+-	const uint64_t sumG = stats->sumG_ - offset / 2;
+-	const uint64_t sumB = stats->sumB_ - offset / 4;
++	const uint64_t sumR = stats->sumR_ > offset / 4 ? stats->sumR_ - offset / 4 : 1;
++	const uint64_t sumG = stats->sumG_ > offset / 2 ? stats->sumG_ - offset / 2 : 1;
++	const uint64_t sumB = stats->sumB_ > offset / 4 ? stats->sumB_ - offset / 4 : 1;
+ 
+ 	/*
+ 	 * Calculate red and blue gains for AWB.
+--- a/src/libcamera/base/thread.cpp
++++ b/src/libcamera/base/thread.cpp
+@@ -604,10 +604,12 @@
+ /**
+  * \brief Dispatch posted messages for this thread
+  * \param[in] type The message type
+- *
+- * This function immediately dispatches all the messages previously posted for
+- * this thread with postMessage() that match the message \a type. If the \a type
+- * is Message::Type::None, all messages are dispatched.
++ * \param[in] receiver The receiver whose messages to dispatch
++ *
++ * This function immediately dispatches all the messages of the given \a type
++ * previously posted to this thread for the \a receiver with postMessage(). If
++ * the \a type is Message::Type::None, all messages types are dispatched. If the
++ * \a receiver is null, messages to all receivers are dispatched.
+  *
+  * Messages shall only be dispatched from the current thread, typically within
+  * the thread from the run() function. Calling this function outside of the
+@@ -619,6 +621,11 @@
+  */
+ void Thread::dispatchMessages(Message::Type type)
+ {
++	dispatchMessages(type, nullptr);
++}
++
++void Thread::dispatchMessages(Message::Type type, Object *receiver)
++{
+ 	ASSERT(data_ == ThreadData::current());
+ 
+ 	++data_->messages_.recursion_;
+@@ -632,6 +639,9 @@
+ 			continue;
+ 
+ 		if (type != Message::Type::None && msg->type() != type)
++			continue;
++
++		if (receiver && receiver != msg->receiver_)
+ 			continue;
+ 
+ 		/*
+@@ -641,12 +651,12 @@
+ 		 */
+ 		std::unique_ptr<Message> message = std::move(msg);
+ 
+-		Object *receiver = message->receiver_;
+-		ASSERT(data_ == receiver->thread()->data_);
+-		receiver->pendingMessages_--;
++		Object *messageReceiver = message->receiver_;
++		ASSERT(data_ == messageReceiver->thread()->data_);
++		messageReceiver->pendingMessages_--;
+ 
+ 		locker.unlock();
+-		receiver->message(message.get());
++		messageReceiver->message(message.get());
+ 		message.reset();
+ 		locker.lock();
+ 	}
+--- a/src/libcamera/pipeline/simple/simple.cpp
++++ b/src/libcamera/pipeline/simple/simple.cpp
+@@ -537,21 +537,7 @@
+ 				<< "Failed to create software ISP, disabling software debayering";
+ 			swIsp_.reset();
+ 		} else {
+-			/*
+-			 * The inputBufferReady signal is emitted from the soft ISP thread,
+-			 * and needs to be handled in the pipeline handler thread. Signals
+-			 * implement queued delivery, but this works transparently only if
+-			 * the receiver is bound to the target thread. As the
+-			 * SimpleCameraData class doesn't inherit from the Object class, it
+-			 * is not bound to any thread, and the signal would be delivered
+-			 * synchronously. Instead, connect the signal to a lambda function
+-			 * bound explicitly to the pipe, which is bound to the pipeline
+-			 * handler thread. The function then simply forwards the call to
+-			 * conversionInputDone().
+-			 */
+-			swIsp_->inputBufferReady.connect(pipe, [this](FrameBuffer *buffer) {
+-				this->conversionInputDone(buffer);
+-			});
++			swIsp_->inputBufferReady.connect(this, &SimpleCameraData::conversionInputDone);
+ 			swIsp_->outputBufferReady.connect(this, &SimpleCameraData::conversionOutputDone);
+ 			swIsp_->ispStatsReady.connect(this, &SimpleCameraData::ispStatsReady);
+ 			swIsp_->setSensorControls.connect(this, &SimpleCameraData::setSensorControls);
+--- a/src/libcamera/software_isp/debayer_cpu.cpp
++++ b/src/libcamera/software_isp/debayer_cpu.cpp
+@@ -37,8 +37,8 @@
+  * \brief Constructs a DebayerCpu object
+  * \param[in] stats Pointer to the stats object to use
+  */
+-DebayerCpu::DebayerCpu(std::unique_ptr<SwStatsCpu> stats)
+-	: stats_(std::move(stats))
++DebayerCpu::DebayerCpu(std::unique_ptr<SwStatsCpu> stats, bool rotate180)
++	: rotate180_(rotate180), rotate180Warned_(false), stats_(std::move(stats))
+ {
+ 	/*
+ 	 * Reading from uncached buffers may be very slow.
+@@ -494,6 +494,8 @@
+ 	}
+ 
+ 	const StreamConfiguration &outputCfg = outputCfgs[0];
++	if (getOutputConfig(outputCfg.pixelFormat, outputConfig_) != 0)
++		return -EINVAL;
+ 	SizeRange outSizeRange = sizes(inputCfg.pixelFormat, inputCfg.size);
+ 	std::tie(outputConfig_.stride, outputConfig_.frameSize) =
+ 		strideAndFrameSize(outputCfg.pixelFormat, outputCfg.size);
+@@ -771,6 +773,32 @@
+ 		process2(in.planes()[0].data(), out.planes()[0].data());
+ 	else
+ 		process4(in.planes()[0].data(), out.planes()[0].data());
++
++	/* Rotate whole RGB pixels after debayering, before publishing the frame.
++	 * Keep existing orientation metadata: a 180-degree rotation commutes
++	 * with rotations and reflections in the image plane.
++	 */
++	if (rotate180_) {
++		const size_t width = window_.width, height = window_.height;
++		const size_t bpp = outputConfig_.bpp / 8, stride = outputConfig_.stride;
++		auto plane = out.planes()[0];
++		if ((bpp != 3 && bpp != 4) || !width || !height ||
++		    width > stride / bpp || height > plane.size() / stride) {
++			if (!rotate180Warned_) {
++				LOG(Debayer, Error) << "Invalid buffer geometry for 180-degree rotation";
++				rotate180Warned_ = true;
++			}
++		} else {
++			uint8_t *data = plane.data();
++			for (size_t i = 0; i < width * height / 2; ++i) {
++				const size_t j = width * height - 1 - i;
++				uint8_t *a = data + (i / width) * stride + (i % width) * bpp;
++				uint8_t *b = data + (j / width) * stride + (j % width) * bpp;
++				for (size_t k = 0; k < bpp; ++k)
++					std::swap(a[k], b[k]);
++			}
++		}
++	}
+ 
+ 	metadata.planes()[0].bytesused = out.planes()[0].size();
+ 
+--- a/src/libcamera/software_isp/debayer_cpu.h
++++ b/src/libcamera/software_isp/debayer_cpu.h
+@@ -27,7 +27,7 @@
+ class DebayerCpu : public Debayer, public Object
+ {
+ public:
+-	DebayerCpu(std::unique_ptr<SwStatsCpu> stats);
++	DebayerCpu(std::unique_ptr<SwStatsCpu> stats, bool rotate180);
+ 	~DebayerCpu();
+ 
+ 	int configure(const StreamConfiguration &inputCfg,
+@@ -142,6 +142,8 @@
+ 	debayerFn debayer1_;
+ 	debayerFn debayer2_;
+ 	debayerFn debayer3_;
++	const bool rotate180_;
++	bool rotate180Warned_;
+ 	Rectangle window_;
+ 	DebayerInputConfig inputConfig_;
+ 	DebayerOutputConfig outputConfig_;
+--- a/src/libcamera/software_isp/software_isp.cpp
++++ b/src/libcamera/software_isp/software_isp.cpp
+@@ -13,10 +13,14 @@
+ #include <sys/types.h>
+ #include <unistd.h>
+ 
++#include <libcamera/base/log.h>
++#include <libcamera/base/thread.h>
++
+ #include <libcamera/controls.h>
+ #include <libcamera/formats.h>
+ #include <libcamera/stream.h>
+ 
++#include "libcamera/internal/framebuffer.h"
+ #include "libcamera/internal/ipa_manager.h"
+ #include "libcamera/internal/software_isp/debayer_params.h"
+ 
+@@ -105,7 +109,7 @@
+ 	}
+ 	stats->statsReady.connect(this, &SoftwareIsp::statsReady);
+ 
+-	debayer_ = std::make_unique<DebayerCpu>(std::move(stats));
++	debayer_ = std::make_unique<DebayerCpu>(std::move(stats), sensor->model() == "ov13b10");
+ 	debayer_->inputBufferReady.connect(this, &SoftwareIsp::inputReady);
+ 	debayer_->outputBufferReady.connect(this, &SoftwareIsp::outputReady);
+ 
+@@ -298,8 +302,13 @@
+ 			return -EINVAL;
+ 	}
+ 
+-	for (auto iter = outputs.begin(); iter != outputs.end(); iter++)
+-		process(frame, input, iter->second);
++	queuedInputBuffers_.push_back(input);
++
++	for (auto iter = outputs.begin(); iter != outputs.end(); iter++) {
++		FrameBuffer *const buffer = iter->second;
++		queuedOutputBuffers_.push_back(buffer);
++		process(frame, input, buffer);
++	}
+ 
+ 	return 0;
+ }
+@@ -320,13 +329,32 @@
+ 
+ /**
+  * \brief Stops the Software ISP streaming operation
++ *
++ * All pending buffers are returned back as canceled before this function
++ * returns.
+  */
+ void SoftwareIsp::stop()
+ {
+ 	ispWorkerThread_.exit();
+ 	ispWorkerThread_.wait();
+ 
++	Thread::current()->dispatchMessages(Message::Type::InvokeMessage, this);
++
+ 	ipa_->stop();
++
++	for (auto buffer : queuedOutputBuffers_) {
++		FrameMetadata &metadata = buffer->_d()->metadata();
++		metadata.status = FrameMetadata::FrameCancelled;
++		outputBufferReady.emit(buffer);
++	}
++	queuedOutputBuffers_.clear();
++
++	for (auto buffer : queuedInputBuffers_) {
++		FrameMetadata &metadata = buffer->_d()->metadata();
++		metadata.status = FrameMetadata::FrameCancelled;
++		inputBufferReady.emit(buffer);
++	}
++	queuedInputBuffers_.clear();
+ }
+ 
+ /**
+@@ -359,11 +387,15 @@
+ 
+ void SoftwareIsp::inputReady(FrameBuffer *input)
+ {
++	ASSERT(queuedInputBuffers_.front() == input);
++	queuedInputBuffers_.pop_front();
+ 	inputBufferReady.emit(input);
+ }
+ 
+ void SoftwareIsp::outputReady(FrameBuffer *output)
+ {
++	ASSERT(queuedOutputBuffers_.front() == output);
++	queuedOutputBuffers_.pop_front();
+ 	outputBufferReady.emit(output);
+ }
+ 
+--- a/test/message.cpp
++++ b/test/message.cpp
+@@ -98,6 +98,24 @@
+ protected:
+ 	int run()
+ 	{
++		/* Selective dispatch must not deliver another receiver's message. */
++		MessageReceiver first;
++		MessageReceiver second;
++		first.postMessage(std::make_unique<Message>(Message::None));
++		second.postMessage(std::make_unique<Message>(Message::None));
++		Thread::current()->dispatchMessages(Message::None, &first);
++		if (first.status() != MessageReceiver::MessageReceived ||
++		    second.status() != MessageReceiver::NoMessage) {
++			cout << "Selective message delivery failed" << endl;
++			return TestFail;
++		}
++		/* Exercise the old one-argument ABI as well. */
++		Thread::current()->dispatchMessages(Message::None);
++		if (second.status() != MessageReceiver::MessageReceived) {
++			cout << "Legacy message delivery failed" << endl;
++			return TestFail;
++		}
++
+ 		Message::Type msgType[2] = {
+ 			Message::registerMessageType(),
+ 			Message::registerMessageType(),
