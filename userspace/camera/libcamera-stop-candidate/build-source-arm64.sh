@@ -55,7 +55,6 @@ for name in libcamera0.4 libcamera-ipa gstreamer1.0-libcamera libcamera-v4l2 lib
     printf '%s: ' "$name"
     dpkg-deb -f "$file" Depends
 done | tee "$dest/dependencies.txt"
-diff -u "$kit/reference-dependencies.txt" "$dest/dependencies.txt" || { echo DEPENDENCIES_DIFFER_FROM_REFERENCE >&2; exit 1; }
-echo PACKAGE_DEPENDENCIES_MATCH_REFERENCE
+python3 "$kit/verify-dependencies.py" "$dest" "$kit/reference-dependencies.txt"
 sha256sum "$dest/libcamera0.4_0.4.0-7+lmi4stop1~exp1_arm64.deb" "$dest/libcamera-ipa_0.4.0-7+lmi4stop1~exp1_arm64.deb"
 echo LIBCAMERA_BUILT_NOT_INSTALLED_NOT_RUNTIME_TESTED

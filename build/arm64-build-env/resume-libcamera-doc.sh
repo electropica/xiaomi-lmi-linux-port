@@ -5,19 +5,22 @@ set -euo pipefail
 [[ $EUID == 0 ]] || { echo 'Exécuter en root.' >&2; exit 1; }
 root=$(realpath "$1")
 id=$2
+project=$(realpath "$(dirname "$0")/../..")
 work="$root/work/$id"
 source="$work/output/source"
 [[ -f "$root/etc/lmi-build-environment" && $(cat "$root/etc/lmi-build-environment") == debian-trixie-arm64 ]] || { echo 'Chroot non reconnu.' >&2; exit 1; }
 [[ -f "$source/obj-aarch64-linux-gnu/build.ninja" && -f "$source/debian/rules" ]] || { echo 'Cache de build non trouvé.' >&2; exit 1; }
 [[ ! -e "$work/reprise-doc-dpkg-upper" && ! -e "$work/output/reprise-doc-build.log" ]] || { echo 'Une reprise existe déjà ; diagnostic nécessaire.' >&2; exit 1; }
 mkdir "$work/reprise-doc-dpkg-upper" "$work/reprise-doc-dpkg-work"
-exec unshare --mount --propagation private bash -s -- "$root" "$id" <<'INNER'
+exec unshare --mount --propagation private bash -s -- "$root" "$id" "$project" <<'INNER'
 set -euo pipefail
-root=$1; id=$2
+root=$1; id=$2; project=$3
 mount --bind /dev "$root/dev"
 mount --bind /dev/pts "$root/dev/pts"
 mount -t proc proc "$root/proc"
 mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$root/sys"
+mount --bind "$project" "$root/mnt/lmi-project"
+mount -o remount,bind,ro "$root/mnt/lmi-project"
 mount -t overlay overlay -o "lowerdir=$root/var/lib/dpkg,upperdir=$root/work/$id/reprise-doc-dpkg-upper,workdir=$root/work/$id/reprise-doc-dpkg-work" "$root/var/lib/dpkg"
 chroot "$root" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 DEB_BUILD_OPTIONS='parallel=2 nodoc' DEB_BUILD_PROFILES='nodoc pkg.libcamera.nosdl pkg.libcamera.notrace' /bin/bash -s -- "$id" <<'BUILD'
 set -euo pipefail
@@ -75,8 +78,7 @@ libcamera-v4l2: libc6 (>= 2.34), libcamera0.4 (>= 0.4.0), libgcc-s1 (>= 4.2), li
 libcamera-tools: libc6 (>= 2.38), libcamera0.4 (>= 0.4.0), libdrm2 (>= 2.4.62), libevent-2.1-7t64 (>= 2.1.8-stable), libevent-pthreads-2.1-7t64 (>= 2.1.8-stable), libgcc-s1 (>= 3.0), libqt6core6t64 (>= 6.8.2), libqt6gui6 (>= 6.1.2), libqt6opengl6 (>= 6.1.2), libqt6openglwidgets6 (>= 6.1.2), libqt6widgets6 (>= 6.3.0), libstdc++6 (>= 14), libtiff6 (>= 4.5.0~rc1), libyaml-0-2, libcamera-v4l2 (= 0.4.0-7+lmi4stop1~exp1)
 python3-libcamera: python3 (<< 3.14), python3 (>= 3.13~), python3:any, libc6 (>= 2.32), libcamera0.4 (>= 0.4.0), libgcc-s1 (>= 3.0), libstdc++6 (>= 14)
 REFERENCE
-diff -u "$dest/reprise-doc-reference-dependencies.txt" "$dest/reprise-doc-dependencies.txt" || { echo DEPENDENCIES_DIFFER_FROM_REFERENCE >&2; exit 1; }
-echo PACKAGE_DEPENDENCIES_MATCH_REFERENCE
+python3 /mnt/lmi-project/userspace/camera/libcamera-stop-candidate/verify-dependencies.py "$dest" "$dest/reprise-doc-reference-dependencies.txt"
 sha256sum "$dest/libcamera0.4_0.4.0-7+lmi4stop1~exp1_arm64.deb" "$dest/libcamera-ipa_0.4.0-7+lmi4stop1~exp1_arm64.deb"
 echo LIBCAMERA_DOC_RESUMED_NOT_INSTALLED_NOT_RUNTIME_TESTED
 BUILD
