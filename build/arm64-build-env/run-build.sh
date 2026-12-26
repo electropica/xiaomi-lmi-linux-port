@@ -17,6 +17,7 @@ root=$1; kind=$2; id=$3; project=$4
 mount --bind /dev "$root/dev"
 mount --bind /dev/pts "$root/dev/pts"
 mount -t proc proc "$root/proc"
+mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$root/sys"
 mount --bind "$project" "$root/mnt/lmi-project"
 mount -o remount,bind,ro "$root/mnt/lmi-project"
 chroot "$root" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 /bin/bash -s -- "$kind" "$id" <<'BUILD'

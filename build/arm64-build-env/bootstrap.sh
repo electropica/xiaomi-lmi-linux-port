@@ -22,6 +22,9 @@ mount --bind /dev "$root/dev"
 mount --bind /dev/pts "$root/dev/pts"
 mount -t proc proc "$root/proc"
 chroot "$root" /debootstrap/debootstrap --second-stage
+# debootstrap peut démonter /proc pendant son second passage.
+mountpoint -q "$root/proc" || mount -t proc -o nosuid,nodev,noexec proc "$root/proc"
+mountpoint -q "$root/sys" || mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$root/sys"
 if [[ ! -e "$root/etc/resolv.conf" && ! -L "$root/etc/resolv.conf" ]]; then cp /etc/resolv.conf "$root/etc/resolv.conf"; fi
 cat > "$root/etc/apt/sources.list.d/lmi-build-sources.list" <<'SOURCES'
 deb-src http://deb.debian.org/debian trixie main
