@@ -24,4 +24,6 @@ La recette libcamera désactive la génération de documentation pour le profil 
 
 Pour l'échec libcamera déjà survenu lors de la génération de documentation, `resume-libcamera.sh /chemin/chroot identifiant-libcamera` reprend les objets du build concerné. Cette reprise est spécifique à cette erreur et à la référence de dépendances documentée ; elle ne remplace pas un diagnostic d'autres échecs.
 
+Si cette première reprise a échoué sur des répertoires `Documentation` non vides, `resume-libcamera-doc.sh /chemin/chroot identifiant-libcamera` supprime uniquement les trois répertoires HTML générés après contrôle de leurs chemins, puis réutilise les objets compilés. Elle ne modifie pas les données du téléphone.
+
 Ces scripts ont été vérifiés syntaxiquement et leur plan a été contrôlé sur WSL ; **le bootstrap et les builds n'ont pas encore été exécutés de bout en bout dans un chroot vierge**. Les paquets système ne sont pas figés : ils peuvent évoluer ou disparaître, donc cette recette n'assure pas une reproduction octet pour octet. Comparer les versions et valider ABI, signatures et comportement matériel avant tout déploiement.
