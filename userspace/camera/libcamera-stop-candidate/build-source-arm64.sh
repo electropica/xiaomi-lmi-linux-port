@@ -5,6 +5,7 @@ set -euo pipefail
 [[ $(uname -m) == aarch64 ]] || { echo 'Environnement aarch64 requis' >&2; exit 1; }
 src=$(realpath "$1")
 dest=$2
+kit=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 [[ -f "$src/debian/control" && ! -e "$dest" ]] || { echo 'Source absente ou destination existante' >&2; exit 1; }
 mkdir -p "$dest/source"
 dest=$(realpath "$dest")
@@ -24,6 +25,12 @@ s = p.read_text()
 old = 'export DEB_CXXFLAGS_MAINT_APPEND = -Wno-error'
 assert s.count(old) == 1
 p.write_text(s.replace(old, 'export DEB_CXXFLAGS_MAINT_APPEND = -Werror', 1))
+p = root/'debian/rules'
+s = p.read_text()
+old = '\t\t-Dgstreamer=enabled \\\n'
+new = '\t\t-Ddocumentation=disabled \\\n' + old
+assert s.count(old) == 1
+p.write_text(s.replace(old, new, 1))
 p = root/'debian/control'
 s = p.read_text()
 old = 'Depends: libcamera0.4 (= ${binary:Version}),\n         ${misc:Depends},\n         ${shlibs:Depends}'
@@ -42,9 +49,13 @@ if grep -Ein '(^|[[:space:]])(warning|error)(\[[^]]+\])?:|(^|: )warning:' "$dest
     echo WARNING_OR_ERROR_DETECTED >&2
     exit 1
 fi
-for name in libcamera0.4 libcamera-ipa; do
+for name in libcamera0.4 libcamera-ipa gstreamer1.0-libcamera libcamera-v4l2 libcamera-tools python3-libcamera; do
     file="$dest/${name}_0.4.0-7+lmi4stop1~exp1_arm64.deb"
     test -f "$file"
-    sha256sum "$file"
-done
+    printf '%s: ' "$name"
+    dpkg-deb -f "$file" Depends
+done | tee "$dest/dependencies.txt"
+diff -u "$kit/reference-dependencies.txt" "$dest/dependencies.txt" || { echo DEPENDENCIES_DIFFER_FROM_REFERENCE >&2; exit 1; }
+echo PACKAGE_DEPENDENCIES_MATCH_REFERENCE
+sha256sum "$dest/libcamera0.4_0.4.0-7+lmi4stop1~exp1_arm64.deb" "$dest/libcamera-ipa_0.4.0-7+lmi4stop1~exp1_arm64.deb"
 echo LIBCAMERA_BUILT_NOT_INSTALLED_NOT_RUNTIME_TESTED

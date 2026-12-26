@@ -14,17 +14,27 @@ project=$(realpath "$(dirname "$0")/../..")
 exec unshare --mount --propagation private bash -s -- "$root" "$kind" "$id" "$project" <<'INNER'
 set -euo pipefail
 root=$1; kind=$2; id=$3; project=$4
+mkdir "$root/work/$id"
 mount --bind /dev "$root/dev"
 mount --bind /dev/pts "$root/dev/pts"
 mount -t proc proc "$root/proc"
 mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$root/sys"
 mount --bind "$project" "$root/mnt/lmi-project"
 mount -o remount,bind,ro "$root/mnt/lmi-project"
+if [[ $kind == libcamera ]]; then
+    mkdir "$root/work/$id/dpkg-upper" "$root/work/$id/dpkg-work"
+    mount -t overlay overlay -o "lowerdir=$root/var/lib/dpkg,upperdir=$root/work/$id/dpkg-upper,workdir=$root/work/$id/dpkg-work" "$root/var/lib/dpkg"
+    chroot "$root" /usr/bin/env LC_ALL=C /bin/bash -c 'set -eu
+      test ! -e /lib/ld-linux-aarch64.so.1.usr-is-merged
+      test -e /lib/ld-linux-aarch64.so.1
+      dpkg-query -S /usr/lib/ld-linux-aarch64.so.1 | grep -Fx "libc6:arm64: /usr/lib/ld-linux-aarch64.so.1"
+      dpkg-divert --list /lib/ld-linux-aarch64.so.1 | grep -Fx "diversion of /lib/ld-linux-aarch64.so.1 to /lib/ld-linux-aarch64.so.1.usr-is-merged by libc6"
+      dpkg-divert --package libc6 --no-rename --remove /lib/ld-linux-aarch64.so.1'
+fi
 chroot "$root" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 /bin/bash -s -- "$kind" "$id" <<'BUILD'
 set -euo pipefail
 kind=$1; id=$2
 work=/work/$id
-mkdir "$work"
 cd "$work"
 if [[ $kind == snapshot ]]; then
     kit=/mnt/lmi-project/userspace/camera/snapshot-lmi-20261222

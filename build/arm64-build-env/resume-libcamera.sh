@@ -1,0 +1,70 @@
+#!/bin/bash
+# Reprise des objets existants dans une couche dpkg privée ; aucun téléphone.
+set -euo pipefail
+[[ $# == 2 && $2 =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || { echo "Usage: $0 /chemin/chroot identifiant-libcamera" >&2; exit 2; }
+[[ $EUID == 0 ]] || { echo 'Exécuter en root.' >&2; exit 1; }
+root=$(realpath "$1")
+id=$2
+work="$root/work/$id"
+source="$work/output/source"
+[[ -f "$root/etc/lmi-build-environment" && $(cat "$root/etc/lmi-build-environment") == debian-trixie-arm64 ]] || { echo 'Chroot non reconnu.' >&2; exit 1; }
+[[ -f "$source/obj-aarch64-linux-gnu/build.ninja" && -f "$source/debian/rules" ]] || { echo 'Cache de build non trouvé.' >&2; exit 1; }
+[[ ! -e "$work/reprise-dpkg-upper" && ! -e "$work/output/reprise-build.log" ]] || { echo 'Une reprise existe déjà ; diagnostic nécessaire.' >&2; exit 1; }
+mkdir "$work/reprise-dpkg-upper" "$work/reprise-dpkg-work"
+exec unshare --mount --propagation private bash -s -- "$root" "$id" <<'INNER'
+set -euo pipefail
+root=$1; id=$2
+mount --bind /dev "$root/dev"
+mount --bind /dev/pts "$root/dev/pts"
+mount -t proc proc "$root/proc"
+mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$root/sys"
+mount -t overlay overlay -o "lowerdir=$root/var/lib/dpkg,upperdir=$root/work/$id/reprise-dpkg-upper,workdir=$root/work/$id/reprise-dpkg-work" "$root/var/lib/dpkg"
+chroot "$root" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 DEB_BUILD_OPTIONS='parallel=2 nodoc' DEB_BUILD_PROFILES='nodoc pkg.libcamera.nosdl pkg.libcamera.notrace' /bin/bash -s -- "$id" <<'BUILD'
+set -euo pipefail
+id=$1
+dest=/work/$id/output
+cd "$dest/source"
+# Le fichier déplacé n'existe plus et le chargeur est déjà détenu par libc6
+# sous /usr. La modification ne touche que la couche dpkg temporaire.
+test ! -e /lib/ld-linux-aarch64.so.1.usr-is-merged
+test -e /lib/ld-linux-aarch64.so.1
+dpkg-query -S /usr/lib/ld-linux-aarch64.so.1 | grep -Fx 'libc6:arm64: /usr/lib/ld-linux-aarch64.so.1'
+dpkg-divert --list /lib/ld-linux-aarch64.so.1 | grep -Fx 'diversion of /lib/ld-linux-aarch64.so.1 to /lib/ld-linux-aarch64.so.1.usr-is-merged by libc6'
+dpkg-divert --package libc6 --no-rename --remove /lib/ld-linux-aarch64.so.1
+python3 - <<'PY'
+from pathlib import Path
+p = Path('debian/rules')
+s = p.read_text()
+needle = '\t\t-Dgstreamer=enabled \\\n'
+assert s.count(needle) == 1 and '-Ddocumentation=disabled' not in s
+assert 'export DEB_CXXFLAGS_MAINT_APPEND = -Werror' in s
+p.write_text(s.replace(needle, '\t\t-Ddocumentation=disabled \\\n' + needle, 1))
+PY
+meson configure -Ddocumentation=disabled obj-aarch64-linux-gnu 2>&1 | tee "$dest/reprise-configure.log"
+dpkg-checkbuilddeps
+dpkg-buildpackage -nc -B -uc -us -j2 2>&1 | tee "$dest/reprise-build.log"
+meson test -C obj-aarch64-linux-gnu --no-rebuild --print-errorlogs message 2>&1 | tee "$dest/reprise-message-test.log"
+grep -Eq '(^|[[:space:]])(libcamera:)?message[[:space:]].*OK' "$dest/reprise-message-test.log"
+if grep -Ein '(^|[[:space:]])(warning|error)(\[[^]]+\])?:|(^|: )warning:' "$dest/reprise-configure.log" "$dest/reprise-build.log" "$dest/reprise-message-test.log"; then
+    echo WARNING_OR_ERROR_DETECTED >&2; exit 1
+fi
+for name in libcamera0.4 libcamera-ipa gstreamer1.0-libcamera libcamera-v4l2 libcamera-tools python3-libcamera; do
+    file="$dest/${name}_0.4.0-7+lmi4stop1~exp1_arm64.deb"
+    test -f "$file"
+    printf '%s: ' "$name"
+    dpkg-deb -f "$file" Depends
+done | tee "$dest/reprise-dependencies.txt"
+cat > "$dest/reprise-reference-dependencies.txt" <<'REFERENCE'
+libcamera0.4: libc6 (>= 2.38), libdw1t64 (>= 0.158), libgcc-s1 (>= 3.0), libgnutls30t64 (>= 3.7.3), liblttng-ust1t64 (>= 2.13.0), libstdc++6 (>= 14), libudev1 (>= 183), libyaml-0-2, libyuv0 (>= 0.0.1904)
+libcamera-ipa: libc6 (>= 2.38), libcamera0.4 (>= 0.4.0), libgcc-s1 (>= 4.2), libstdc++6 (>= 14)
+gstreamer1.0-libcamera: libc6 (>= 2.32), libcamera0.4 (>= 0.4.0), libgcc-s1 (>= 3.0), libglib2.0-0t64 (>= 2.80.0), libgstreamer-plugins-base1.0-0 (>= 1.12.0), libgstreamer1.0-0 (>= 1.18.0), libstdc++6 (>= 13.1)
+libcamera-v4l2: libc6 (>= 2.34), libcamera0.4 (>= 0.4.0), libgcc-s1 (>= 4.2), libstdc++6 (>= 13.1)
+libcamera-tools: libc6 (>= 2.38), libcamera0.4 (>= 0.4.0), libdrm2 (>= 2.4.62), libevent-2.1-7t64 (>= 2.1.8-stable), libevent-pthreads-2.1-7t64 (>= 2.1.8-stable), libgcc-s1 (>= 3.0), libqt6core6t64 (>= 6.8.2), libqt6gui6 (>= 6.1.2), libqt6opengl6 (>= 6.1.2), libqt6openglwidgets6 (>= 6.1.2), libqt6widgets6 (>= 6.3.0), libstdc++6 (>= 14), libtiff6 (>= 4.5.0~rc1), libyaml-0-2, libcamera-v4l2 (= 0.4.0-7+lmi4stop1~exp1)
+python3-libcamera: python3 (<< 3.14), python3 (>= 3.13~), python3:any, libc6 (>= 2.32), libcamera0.4 (>= 0.4.0), libgcc-s1 (>= 3.0), libstdc++6 (>= 14)
+REFERENCE
+diff -u "$dest/reprise-reference-dependencies.txt" "$dest/reprise-dependencies.txt" || { echo DEPENDENCIES_DIFFER_FROM_REFERENCE >&2; exit 1; }
+echo PACKAGE_DEPENDENCIES_MATCH_REFERENCE
+sha256sum "$dest/libcamera0.4_0.4.0-7+lmi4stop1~exp1_arm64.deb" "$dest/libcamera-ipa_0.4.0-7+lmi4stop1~exp1_arm64.deb"
+echo LIBCAMERA_RESUMED_NOT_INSTALLED_NOT_RUNTIME_TESTED
+BUILD
+INNER

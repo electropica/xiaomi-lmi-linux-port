@@ -20,4 +20,8 @@ sudo bash run-build.sh /chemin/absolu/chroot-neuf libcamera essai-libcamera-1
 
 Les résultats sont sous `chroot-neuf/work/<identifiant>/output` ; les logs sont à conserver en cas d'échec. Ne pas relancer avec le même identifiant : en choisir un autre après diagnostic. Les recettes rejettent les warnings détectés dans leurs journaux de construction. Elles ne préservent pas encore le cache entre essais.
 
+La recette libcamera désactive la génération de documentation pour le profil `nodoc`. Dans le chroot de test, une diversion historique du chargeur libc peut provoquer des warnings `dpkg-shlibdeps` : le runner vérifie son état, travaille dans une couche privée temporaire de la base dpkg et compare les dépendances des six paquets à une référence précédente. La base du chroot reste inchangée ; une différence de dépendances interrompt la validation et doit être examinée.
+
+Pour l'échec libcamera déjà survenu lors de la génération de documentation, `resume-libcamera.sh /chemin/chroot identifiant-libcamera` reprend les objets du build concerné. Cette reprise est spécifique à cette erreur et à la référence de dépendances documentée ; elle ne remplace pas un diagnostic d'autres échecs.
+
 Ces scripts ont été vérifiés syntaxiquement et leur plan a été contrôlé sur WSL ; **le bootstrap et les builds n'ont pas encore été exécutés de bout en bout dans un chroot vierge**. Les paquets système ne sont pas figés : ils peuvent évoluer ou disparaître, donc cette recette n'assure pas une reproduction octet pour octet. Comparer les versions et valider ABI, signatures et comportement matériel avant tout déploiement.
