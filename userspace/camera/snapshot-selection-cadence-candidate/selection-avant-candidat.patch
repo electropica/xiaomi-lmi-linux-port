@@ -1,0 +1,407 @@
+--- a/aperture/src/viewfinder.rs
++++ b/aperture/src/viewfinder.rs
+@@ -12,6 +12,21 @@
+ use crate::ViewfinderState;
+ 
+ const PROVIDER_TIMEOUT: u64 = 2;
++
++// Ne pas identifier un objectif inconnu à partir de son seul nom affiché.
++fn lmi_camera_kind(camera: Option<&crate::Camera>) -> Option<bool> {
++    let Some(camera) = camera else { return Some(false); };
++    let id = camera.stable_quality_id()?;
++    match id.as_str() {
++        "libcamera:/base/soc@0/cci@ac4f000/i2c-bus@1/camera@56"
++        | "/base/soc@0/cci@ac4f000/i2c-bus@1/camera@56"
++        | "libcamera_input._base_soc_0_cci_ac4f000_i2c-bus_1_camera_56" => Some(true),
++        "libcamera:/base/soc@0/cci@ac4f000/i2c-bus@1/camera@10"
++        | "/base/soc@0/cci@ac4f000/i2c-bus@1/camera@10"
++        | "libcamera_input._base_soc_0_cci_ac4f000_i2c-bus_1_camera_10" => Some(false),
++        _ => None,
++    }
++}
+ 
+ // Passive metadata trace. No allocation negotiation, mapping or access to pixels.
+ fn trace_preview_pad(element: &gst::Element, pad_name: &str, stage: &'static str) {
+@@ -120,6 +135,12 @@
+         pub(super) preview_wanted: Cell<bool>,
+         pub(super) preview_inhibited: Cell<bool>,
+         pub(super) preview_start_queued: Cell<bool>,
++        // Candidate isolée : la sélection n'est validée qu'après le moteur.
++        pub(super) lmi_gate_pending: RefCell<Option<(u64, Option<crate::Camera>, bool)>>,
++        pub(super) lmi_gate_sequence: Cell<u64>,
++        pub(super) lmi_gate_bypass: RefCell<Option<Option<crate::Camera>>>,
++        pub(super) lmi_gate_committing: Cell<bool>,
++        pub(super) lmi_gate_blocked: Cell<bool>,
+ 
+         pub timeout_handler: RefCell<Option<glib::SourceId>>,
+ 
+@@ -286,6 +307,74 @@
+             }
+ 
+             let unchanged = self.camera.borrow().as_ref() == camera.as_ref();
++            // Une autorisation ne concerne qu'une sélection et ne peut pas
++            // être réutilisée par un appel réentrant issu d'un signal GTK.
++            let bypass = self.lmi_gate_bypass.borrow_mut().take()
++                .is_some_and(|approved| approved == camera);
++            if self.lmi_gate_committing.get() && !bypass {
++                self.lmi_gate_blocked.set(true);
++                return;
++            }
++
++            // Ce verrou ne s'active que pour la session expérimentale. La
++            // découverte automatique passe ici comme le choix par l'utilisateur.
++            if std::env::var_os("LMI_FRONT_VISIBILITY_SOCKET").is_some()
++                && !bypass
++            {
++                let current = super::lmi_camera_kind(self.camera.borrow().as_ref());
++                let wanted = super::lmi_camera_kind(camera.as_ref());
++                let (Some(current), Some(wanted)) = (current, wanted) else {
++                    self.lmi_gate_blocked.set(true);
++                    self.preview_inhibited.set(true);
++                    let _ = self.stop_pipeline();
++                    self.set_state(ViewfinderState::Error);
++                    log::error!("LMI camera identity is not established");
++                    return;
++                };
++                let pending = self.lmi_gate_pending.borrow();
++                let same_request = pending.as_ref()
++                    .is_some_and(|(_, requested, _)| requested == &camera);
++                let has_pending = pending.is_some();
++                drop(pending);
++                if same_request {
++                    return;
++                }
++                if self.lmi_gate_blocked.get() || has_pending {
++                    // Une première commande a peut-être déjà bougé le module.
++                    self.lmi_gate_blocked.set(true);
++                    self.preview_inhibited.set(true);
++                    let _ = self.stop_pipeline();
++                    self.set_state(ViewfinderState::Error);
++                    log::error!("LMI camera transition is already pending or blocked");
++                    return;
++                }
++                if current != wanted {
++                    let Some(sequence) = self.lmi_gate_sequence.get().checked_add(1) else {
++                        self.lmi_gate_blocked.set(true);
++                        return;
++                    };
++                    self.lmi_gate_sequence.set(sequence);
++                    // Aucun démarrage différé ne doit rouvrir le flux pendant
++                    // le déplacement ; le client lève ce verrou après l'ACK.
++                    self.preview_inhibited.set(true);
++                    // Réserver avant de stopper : cette opération peut
++                    // réémettre des signaux et provoquer un appel réentrant.
++                    self.lmi_gate_pending.replace(Some((sequence, camera.clone(), wanted)));
++                    // Avant la rentrée il faut libérer le flux avant, puis le
++                    // superviseur vérifie indépendamment son état PipeWire.
++                    if current && !self.stop_pipeline() {
++                        self.lmi_gate_blocked.set(true);
++                        self.set_state(ViewfinderState::Error);
++                        return;
++                    }
++                    if self.lmi_gate_blocked.get() {
++                        return;
++                    }
++                    obj.emit_by_name::<()>("lmi-motor-gate-request", &[&sequence, &wanted]);
++                    return;
++                }
++            }
++
+             if unchanged && matches!(obj.state(), ViewfinderState::Ready) {
+                 return;
+             }
+@@ -510,6 +599,13 @@
+                 #[weak]
+                 obj,
+                 move |_, camera| {
++                    // La découverte d'un capteur avant n'est pas une
++                    // sélection de l'utilisateur et ne doit pas sortir le module.
++                    if std::env::var_os("LMI_FRONT_VISIBILITY_SOCKET").is_some()
++                        && super::lmi_camera_kind(Some(camera)) != Some(false)
++                    {
++                        return;
++                    }
+                     if matches!(
+                         obj.state(),
+                         ViewfinderState::NoCameras
+@@ -530,7 +626,13 @@
+                     if Some(camera) == imp.camera.borrow().as_ref() {
+                         obj.cancel_current_operation();
+ 
+-                        let next_camera = devices.camera(0);
++                        let next_camera = if std::env::var_os("LMI_FRONT_VISIBILITY_SOCKET").is_some() {
++                            (0..gio::prelude::ListModelExt::n_items(devices))
++                                .filter_map(|index| devices.camera(index))
++                                .find(|camera| super::lmi_camera_kind(Some(camera)) == Some(false))
++                        } else {
++                            devices.camera(0)
++                        };
+                         let is_none = next_camera.is_none();
+                         obj.set_camera(next_camera);
+                         if is_none {
+@@ -574,6 +676,9 @@
+                     glib::subclass::Signal::builder("code-detected")
+                         .param_types([glib::Bytes::static_type()])
+                         .build(),
++                    glib::subclass::Signal::builder("lmi-motor-gate-request")
++                        .param_types([u64::static_type(), bool::static_type()])
++                        .build(),
+                 ]
+             });
+             SIGNALS.as_ref()
+@@ -682,6 +787,40 @@
+ }
+ 
+ impl Viewfinder {
++    /// Requête non encore acquittée, y compris si elle précède la connexion du signal.
++    pub fn lmi_pending_motor_gate(&self) -> Option<(u64, bool)> {
++        self.imp().lmi_gate_pending.borrow().as_ref()
++            .map(|(sequence, _, front)| (*sequence, *front))
++    }
++
++    /// Applique une sélection seulement après réponse positive du superviseur.
++    /// Une réponse perdue ou périmée ne prouve pas l'absence de mouvement.
++    pub fn lmi_resolve_motor_gate(&self, sequence: u64, approved: bool) -> bool {
++        let imp = self.imp();
++        let matching = imp.lmi_gate_pending.borrow().as_ref()
++            .is_some_and(|(current, _, _)| *current == sequence);
++        if imp.lmi_gate_blocked.get() || !matching || !approved {
++            imp.lmi_gate_blocked.set(true);
++            self.stop_stream();
++            return false;
++        }
++        let Some((_, camera, _)) = imp.lmi_gate_pending.borrow_mut().take() else {
++            imp.lmi_gate_blocked.set(true);
++            return false;
++        };
++        imp.lmi_gate_committing.set(true);
++        imp.lmi_gate_bypass.replace(Some(camera.clone()));
++        self.set_camera(camera.clone());
++        imp.lmi_gate_bypass.take();
++        imp.lmi_gate_committing.set(false);
++        let selected = !imp.lmi_gate_blocked.get() && self.camera() == camera;
++        if !selected {
++            imp.lmi_gate_blocked.set(true);
++            self.stop_stream();
++        }
++        selected
++    }
++
+     /// Creates a new [`Viewfinder`][crate::Viewfinder]
+     ///
+     /// # Returns
+@@ -1160,7 +1299,14 @@
+         let imp = self.imp();
+         let devices = imp.devices.get().unwrap();
+ 
+-        if let Some(camera) = devices.default_camera().or_else(|| devices.camera(0)) {
++        let camera = if std::env::var_os("LMI_FRONT_VISIBILITY_SOCKET").is_some() {
++            (0..gio::prelude::ListModelExt::n_items(devices))
++                .filter_map(|index| devices.camera(index))
++                .find(|camera| lmi_camera_kind(Some(camera)) == Some(false))
++        } else {
++            devices.default_camera().or_else(|| devices.camera(0))
++        };
++        if let Some(camera) = camera {
+             if matches!(
+                 self.state(),
+                 ViewfinderState::NoCameras | ViewfinderState::Loading | ViewfinderState::Error
+--- a/src/widgets/camera.rs
++++ b/src/widgets/camera.rs
+@@ -235,6 +235,15 @@
+             ));
+ 
+             self.selection.set_model(Some(provider));
++            // La sélection peut aussi être demandée par la découverte
++            // automatique, avant que ce widget soit attaché à sa fenêtre.
++            let weak = obj.downgrade();
++            self.viewfinder.connect_local("lmi-motor-gate-request", false, move |_| {
++                if let Some(camera) = weak.upgrade() {
++                    camera.lmi_dispatch_pending();
++                }
++                None
++            });
+             self.selection.connect_selected_item_notify(glib::clone!(
+                 #[weak]
+                 obj,
+@@ -303,7 +312,12 @@
+         }
+     }
+ 
+-    impl WidgetImpl for Camera {}
++    impl WidgetImpl for Camera {
++        fn map(&self) {
++            self.parent_map();
++            self.obj().lmi_dispatch_pending();
++        }
++    }
+     impl BreakpointBinImpl for Camera {}
+ }
+ 
+@@ -319,6 +333,21 @@
+ }
+ 
+ impl Camera {
++    pub(super) fn lmi_dispatch_pending(&self) {
++        if let Some((sequence, front)) = self.imp().viewfinder.lmi_pending_motor_gate() {
++            if let Some(window) = self.root().and_downcast::<crate::Window>() {
++                window.lmi_front_gate_requested(sequence, front);
++            }
++        }
++    }
++
++    pub(super) fn lmi_resolve_gate(&self, sequence: u64, approved: bool) -> bool {
++        self.imp().viewfinder.lmi_resolve_motor_gate(sequence, approved)
++    }
++
++    pub(super) fn lmi_gate_has_pending(&self) -> bool {
++        self.imp().viewfinder.lmi_pending_motor_gate().is_some()
++    }
+     pub(super) fn resolution_viewfinder(&self) -> &aperture::Viewfinder {
+         &self.imp().viewfinder
+     }
+--- a/src/widgets/window.rs
++++ b/src/widgets/window.rs
+@@ -66,6 +66,8 @@
+         pub(super) recording_close_timeout: RefCell<Option<glib::SourceId>>,
+         pub(super) front_visibility: Cell<FrontVisibility>,
+         pub(super) front_sequence: Cell<u64>,
++        pub(super) lmi_front_selected: Cell<bool>,
++        pub(super) lmi_gate_inflight: Cell<Option<(u64, bool)>>,
+     }
+ 
+     impl Default for Window {
+@@ -87,6 +89,8 @@
+                 recording_close_timeout: Default::default(),
+                 front_visibility: Default::default(),
+                 front_sequence: Default::default(),
++                lmi_front_selected: Default::default(),
++                lmi_gate_inflight: Default::default(),
+             }
+         }
+     }
+@@ -259,6 +263,7 @@
+             // Enabled only by the isolated supervised front-camera session.
+             // Ordinary Snapshot launches never depend on the motor service.
+             if std::env::var_os("LMI_FRONT_VISIBILITY_SOCKET").is_some() {
++                self.front_visibility.set(FrontVisibility::Down);
+                 obj.connect_is_active_notify(|window| window.update_front_visibility());
+             }
+         }
+@@ -317,6 +322,25 @@
+         glib::Object::builder().property("application", app).build()
+     }
+ 
++    pub(super) fn lmi_front_gate_requested(&self, sequence: u64, front: bool) {
++        let imp = self.imp();
++        if !self.is_active() || self.is_finalizing_close() {
++            return;
++        }
++        if imp.lmi_gate_inflight.get() == Some((sequence, front)) {
++            return;
++        }
++        let expected = if front { FrontVisibility::Down } else { FrontVisibility::Up };
++        if imp.lmi_gate_inflight.get().is_some() || imp.front_visibility.get() != expected {
++            self.block_front_visibility();
++            let _ = imp.camera.lmi_resolve_gate(sequence, false);
++            return;
++        }
++        imp.lmi_gate_inflight.set(Some((sequence, front)));
++        imp.front_visibility.set(if front { FrontVisibility::ToUp } else { FrontVisibility::ToDown });
++        self.front_visibility_request(if front { "selection_avant" } else { "selection_arriere" });
++    }
++
+     pub(super) fn visibility_capture_finished(&self, success: bool) {
+         if std::env::var_os("LMI_FRONT_VISIBILITY_SOCKET").is_some() {
+             if !success && self.imp().front_visibility.get() == FrontVisibility::WaitingCapture {
+@@ -339,6 +363,19 @@
+             return;
+         }
+         let imp = self.imp();
++        if self.is_active() && imp.lmi_gate_inflight.get().is_none() {
++            imp.camera.lmi_dispatch_pending();
++        }
++        // Aucune demande de sortie si seule la caméra arrière est choisie.
++        if !imp.lmi_front_selected.get() {
++            if self.is_active() && imp.front_visibility.get() == FrontVisibility::Down
++                && imp.lmi_gate_inflight.get().is_none() && !imp.camera.lmi_gate_has_pending()
++            {
++                imp.camera.set_preview_inhibited(false);
++                imp.camera.start_stream();
++            }
++            return;
++        }
+         match (self.is_active(), imp.front_visibility.get()) {
+             (false, FrontVisibility::Up) => {
+                 imp.front_visibility.set(FrontVisibility::WaitingCapture);
+@@ -363,12 +400,12 @@
+                 } else {
+                     imp.camera.stop_stream();
+                     imp.front_visibility.set(FrontVisibility::ToDown);
+-                    self.front_visibility_request("background-ready");
++                    self.front_visibility_request("arriere_plan");
+                 }
+             }
+             (true, FrontVisibility::Down) => {
+                 imp.front_visibility.set(FrontVisibility::ToUp);
+-                self.front_visibility_request("foreground-request");
++                self.front_visibility_request("premier_plan");
+             }
+             _ => (),
+         }
+@@ -416,9 +453,44 @@
+                 Ok(true) => {
+                     let imp = window.imp();
+                     match imp.front_visibility.get() {
+-                        FrontVisibility::ToDown => imp.front_visibility.set(FrontVisibility::Down),
++                        FrontVisibility::ToDown => {
++                            imp.front_visibility.set(FrontVisibility::Down);
++                            if event == "selection_arriere" {
++                                let Some((gate_sequence, false)) = imp.lmi_gate_inflight.take() else {
++                                    window.block_front_visibility();
++                                    return glib::ControlFlow::Break;
++                                };
++                                if !imp.camera.lmi_resolve_gate(gate_sequence, true) {
++                                    window.block_front_visibility();
++                                    return glib::ControlFlow::Break;
++                                }
++                                imp.lmi_front_selected.set(false);
++                                if window.is_active() {
++                                    imp.camera.set_preview_inhibited(false);
++                                    imp.camera.start_stream();
++                                    window.set_shutter_enabled(true);
++                                }
++                            } else if event != "arriere_plan" {
++                                window.block_front_visibility();
++                                return glib::ControlFlow::Break;
++                            }
++                        }
+                         FrontVisibility::ToUp => {
+                             imp.front_visibility.set(FrontVisibility::Up);
++                            if event == "selection_avant" {
++                                let Some((gate_sequence, true)) = imp.lmi_gate_inflight.take() else {
++                                    window.block_front_visibility();
++                                    return glib::ControlFlow::Break;
++                                };
++                                if !imp.camera.lmi_resolve_gate(gate_sequence, true) {
++                                    window.block_front_visibility();
++                                    return glib::ControlFlow::Break;
++                                }
++                                imp.lmi_front_selected.set(true);
++                            } else if event != "premier_plan" {
++                                window.block_front_visibility();
++                                return glib::ControlFlow::Break;
++                            }
+                             if window.is_active() {
+                                 imp.camera.set_preview_inhibited(false);
+                                 imp.camera.start_stream();
+@@ -432,6 +504,9 @@
+                 }
+                 Err(mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
+                 Ok(false) | Err(mpsc::TryRecvError::Disconnected) => {
++                    if let Some((gate_sequence, _)) = window.imp().lmi_gate_inflight.take() {
++                        let _ = window.imp().camera.lmi_resolve_gate(gate_sequence, false);
++                    }
+                     window.block_front_visibility();
+                     glib::ControlFlow::Break
+                 }

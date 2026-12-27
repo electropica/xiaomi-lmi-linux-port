@@ -1,0 +1,27 @@
+--- a/aperture/src/viewfinder.rs
++++ b/aperture/src/viewfinder.rs
+@@ -551,10 +551,23 @@
+             tee.add_branch(&sink);
+             camerabin.set_property("viewfinder-sink", &tee);
+ 
++            // Limit only the recording branch; keep preview and still photos unchanged.
++            let video_filter = gst::Bin::new();
++            let video_rate = gst::ElementFactory::make("videorate")
++                .property("drop-only", true)
++                .property("max-rate", 30i32)
++                .build()
++                .expect("Missing GStreamer Base Plug-ins");
+             let videoconvert_video = gst::ElementFactory::make("videoconvert")
+                 .build()
+                 .expect("Missing GStreamer Base Plug-ins");
+-            camerabin.set_property("video-filter", &videoconvert_video);
++            video_filter.add_many([&video_rate, &videoconvert_video]).unwrap();
++            gst::Element::link_many([&video_rate, &videoconvert_video]).unwrap();
++            video_filter.add_pad(&gst::GhostPad::with_target(
++                &video_rate.static_pad("sink").unwrap()).unwrap()).unwrap();
++            video_filter.add_pad(&gst::GhostPad::with_target(
++                &videoconvert_video.static_pad("src").unwrap()).unwrap()).unwrap();
++            camerabin.set_property("video-filter", &video_filter);
+ 
+             let videoconvert_image = gst::ElementFactory::make("videoconvert")
+                 .build()

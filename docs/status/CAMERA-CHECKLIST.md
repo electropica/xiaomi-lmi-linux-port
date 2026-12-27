@@ -1,5 +1,16 @@
 # Caméras : état connu et essais restants
 
+## Situation actuelle : candidate installée pour essai
+
+- L’icône Caméra lance désormais une candidate Snapshot avec un superviseur et une garde distincte pour le module avant. Le lancement demande une authentification. La version installée par le paquet Debian d’origine reste distincte de cette candidate ; un retour arrière des bibliothèques et de l’icône a été préparé.
+- Sur le noyau et le DTB expérimentaux actuellement utilisés, une sortie puis une rentrée ont été observées et confirmées visuellement. La fermeture supervisée a été essayée ; une panne du superviseur a aussi été simulée sur le téléphone alors que le module était rentré. Ces essais ne démontrent pas la récupération mécanique après panne avec le module sorti ou après perte d’alimentation.
+- Une candidate libcamera comportant des modifications expérimentales de traitement des couleurs est installée. Une correction de l’ordre du niveau de noir a réduit la dominante violette lors d’un essai ; la fidélité des couleurs et l’exposition restent à valider sur plusieurs scènes. L’utilisateur a jugé la luminosité de l’aperçu acceptable dans une scène.
+- L’enregistrement avant produit un fichier vidéo avec audio, mais sa couleur et sa fluidité restent insuffisamment validées. Un essai avec un objet coloré montrait une vidéo plus sombre et moins colorée que l’aperçu ; la scène et la négociation du flux doivent encore être examinées.
+- Une candidate Snapshot limitant la cadence sur la seule branche d’enregistrement a été construite et installée après des tests synthétiques. **Son essai réel n’a pas encore produit de vidéo** : une autre application était au premier plan. La limitation à 30 images/s et son effet sur la fluidité restent donc à vérifier sur l’appareil ; elle ne constitue pas une correction démontrée des couleurs.
+- L’identifiant de la candidate a été déclaré au portail ; l’erreur d’enregistrement n’a pas réapparu lors d’un relancement observé. La caméra arrière a ensuite produit un court fichier vidéo ; cela ne valide pas toute la chaîne de capture.
+
+Les sections historiques ci-dessous décrivent les états antérieurs et ne reflètent pas nécessairement les installations actuelles.
+
 ## Point récent : caméra avant et application expérimentale
 
 - **Derniers essais sous 7.3.7 :** dans une application isolée, la caméra avant a été sélectionnée ; son aperçu tourné de 90° a été corrigé dans une candidate, et Julien a confirmé l'orientation de l'aperçu. Une vidéo d'essai VP8 de 5,08 s en 1 080 × 1 920 a été produite et décodée, mais la scène enregistrée était très sombre : sa qualité et l'orientation d'une scène identifiable restent à vérifier.
