@@ -1,5 +1,7 @@
 # Candidate libcamera : arrêt des flux
 
+**Later experiment:** `softisp-black-reconfigure.patch` resets the black-level measurement state when the software ISP is reconfigured. It addresses a possible stale exposure/gain state that could leave the black level at its maximum. The patched packages were installed, and rear preview survived several reopenings and a short recording. This is not proof that the observed black-screen cause was conclusively identified or eliminated; the patch applies after the locally retained front-LUT changes, not directly to pristine Debian source.
+
 Ce patch expérimental regroupe les correctifs locaux de couleur et de rotation arrière ainsi que des adaptations de la gestion des messages et tampons à l'arrêt du traitement logiciel. Il vise la source **Debian libcamera 0.4.0-7**, avec ses patchs Debian déjà appliqués. Il reprend notamment les commits amont `72a890e11ada`, `9bc8b6a573a6`, `b72d78947557`, `ba4715ffedea`, `cd32e069ecf2` et `86ffaf936dc6`, ainsi qu'un test sélectif et une surcharge de compatibilité. Consulter les licences et mentions de la source Debian et de libcamera.
 
 Le paquet candidat a été compilé, le test `message` est passé et les symboles exportés et dépendances contrôlés étaient conservés. Une comparaison de symboles n'établit pas toute la compatibilité ABI. Des captures arrière et quelques bascules supervisées ont fonctionné avec chargement isolé ; la fluidité et la qualité d'image restent insuffisantes. **Non installé durablement, non validé pour un usage quotidien.**

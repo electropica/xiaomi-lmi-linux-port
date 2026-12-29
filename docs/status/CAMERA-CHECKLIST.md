@@ -1,8 +1,10 @@
 # Caméras : état connu et essais restants
 
+**Latest update:** the camera-compatible boot menu is installed persistently. A Snapshot candidate requesting hardware H.264/AAC was built and installed; its real-camera recording path remains untested. Rear preview reopened and recorded with the black-level candidate, but long-term reliability and the cause of the earlier black image remain unproven. See [the Iris candidate](../../userspace/camera/snapshot-iris-candidate/README.md).
+
 ## Situation actuelle : candidate installée pour essai
 
-- L’icône Caméra lance désormais une candidate Snapshot avec un superviseur et une garde distincte pour le module avant. Le lancement demande une authentification. La version installée par le paquet Debian d’origine reste distincte de cette candidate ; un retour arrière des bibliothèques et de l’icône a été préparé.
+- L’icône Caméra lance une candidate Snapshot avec un superviseur et une garde distincte pour le module avant. L’utilisateur a confirmé que le lancement ne demande plus de mot de passe. La version installée par le paquet Debian d’origine reste distincte de cette candidate ; un retour arrière des bibliothèques et de l’icône a été préparé.
 - Sur le noyau et le DTB expérimentaux actuellement utilisés, une sortie puis une rentrée ont été observées et confirmées visuellement. La fermeture supervisée a été essayée ; une panne du superviseur a aussi été simulée sur le téléphone alors que le module était rentré. Ces essais ne démontrent pas la récupération mécanique après panne avec le module sorti ou après perte d’alimentation.
 - Une candidate libcamera comportant des modifications expérimentales de traitement des couleurs est installée. Une correction de l’ordre du niveau de noir a réduit la dominante violette lors d’un essai ; la fidélité des couleurs et l’exposition restent à valider sur plusieurs scènes. L’utilisateur a jugé la luminosité de l’aperçu acceptable dans une scène.
 - L’enregistrement avant produit un fichier vidéo avec audio, mais sa couleur et sa fluidité restent insuffisamment validées. Un essai avec un objet coloré montrait une vidéo plus sombre et moins colorée que l’aperçu ; la scène et la négociation du flux doivent encore être examinées.

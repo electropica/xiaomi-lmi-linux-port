@@ -5,3 +5,5 @@ userspace/camera/diagnostics/camera-qti-neon-trial.patch whitespace=-blank-at-eo
 userspace/camera/diagnostics/snapshot-preview-queue-trial.patch whitespace=-blank-at-eol,-space-before-tab
 userspace/camera/diagnostics/native-pipewire-two-buffer-trial.patch whitespace=-blank-at-eol,-space-before-tab
 kernel/diagnostics/gauge-counter-review/*.patch whitespace=-blank-at-eol,-space-before-tab,-blank-at-eof
+userspace/camera/libcamera-stop-candidate/softisp-black-reconfigure.patch whitespace=-blank-at-eol,-space-before-tab
+userspace/camera/snapshot-iris-candidate/snapshot-iris-h264-candidate.patch whitespace=-blank-at-eol,-space-before-tab

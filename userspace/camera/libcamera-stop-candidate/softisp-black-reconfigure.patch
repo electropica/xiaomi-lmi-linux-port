@@ -1,0 +1,41 @@
+--- a/src/ipa/simple/algorithms/blc.h
++++ b/src/ipa/simple/algorithms/blc.h
+@@ -29,8 +29,9 @@
+ 		     ControlList &metadata) override;
+ 
+ private:
+-	int32_t exposure_;
+-	double gain_;
++	int32_t exposure_ = 0;
++	double gain_ = 0.0;
++	bool haveMeasurement_ = false;
+ 	std::optional<uint8_t> definedLevel_;
+ };
+ 
+--- a/src/ipa/simple/algorithms/blc.cpp
++++ b/src/ipa/simple/algorithms/blc.cpp
+@@ -37,6 +37,7 @@
+ int BlackLevel::configure(IPAContext &context,
+ 			  [[maybe_unused]] const IPAConfigInfo &configInfo)
+ {
++	haveMeasurement_ = false;
+ 	if (definedLevel_.has_value())
+ 		context.configuration.black.level = definedLevel_;
+ 	context.activeState.blc.level =
+@@ -55,7 +56,7 @@
+ 	if (context.configuration.black.level.has_value())
+ 		return;
+ 
+-	if (frameContext.sensor.exposure == exposure_ &&
++	if (haveMeasurement_ && frameContext.sensor.exposure == exposure_ &&
+ 	    frameContext.sensor.gain == gain_) {
+ 		return;
+ 	}
+@@ -82,6 +83,7 @@
+ 			context.activeState.blc.level = i * histogramRatio;
+ 			exposure_ = frameContext.sensor.exposure;
+ 			gain_ = frameContext.sensor.gain;
++			haveMeasurement_ = true;
+ 			LOG(IPASoftBL, Debug)
+ 				<< "Auto-set black level: "
+ 				<< i << "/" << SwIspStats::kYHistogramSize

@@ -1,5 +1,7 @@
 # Snapshot : sélection avant et cadence vidéo — candidats expérimentaux
 
+**Later result:** the `videorate` candidate aborted during a real 720p recording because a buffer duration was invalid. It was removed from the installed application; do not treat the synthetic pass as qualification. See the [H.264 candidate](../snapshot-iris-candidate/README.md).
+
 Ces patchs sont conservés pour revue, pas comme recette d’installation autonome. Ils concernent la candidate Snapshot 48 utilisée sur le POCO F2 Pro sous Mobian.
 
 - `selection-avant-candidat.patch` ajoute la coordination de la sélection avant et de la visibilité avec un superviseur externe. Le patch seul ne fournit pas ce superviseur ni les protections matérielles ; ne pas l’utiliser pour commander le mécanisme sans intégration complète.

@@ -1,0 +1,57 @@
+--- a/aperture/src/viewfinder.rs
++++ b/aperture/src/viewfinder.rs
+@@ -1271,23 +1271,28 @@
+     fn setup_recording(&self) {
+         use gst_pbutils::encoding_profile::EncodingProfileBuilder;
+ 
+-        let caps = gst::Caps::builder("video/webm").build();
++        let iris = matches!(std::env::var("LMI_IRIS_H264").as_deref(), Ok("1"))
++            && gst::ElementFactory::find("v4l2h264enc").is_some();
++        let caps = if iris {
++            gst::Caps::builder("video/quicktime").field("variant", "iso").build()
++        } else {
++            gst::Caps::builder("video/webm").build()
++        };
+         let mut container_profile = gst_pbutils::EncodingContainerProfile::builder(&caps)
+-            .name("WebM audio/video")
+-            .description("Standard WebM/VP8/Vorbis");
+-
+-        let video_profile =
+-            gst_pbutils::EncodingVideoProfile::builder(&gst::Caps::builder("video/x-vp8").build())
+-                .preset("Profile Realtime")
+-                .variable_framerate(true)
+-                .build();
++            .name("Camera audio/video")
++            .description("H.264/AAC MP4 or WebM/VP8/Vorbis");
++        let video_caps = gst::Caps::builder(if iris { "video/x-h264" } else { "video/x-vp8" }).build();
++        let builder = gst_pbutils::EncodingVideoProfile::builder(&video_caps).variable_framerate(true);
++        let video_profile = if iris { builder.build() } else { builder.preset("Profile Realtime").build() };
+         container_profile = container_profile.add_profile(video_profile);
+ 
+         if !self.disable_audio_recording() {
+-            let audio_profile = gst_pbutils::EncodingAudioProfile::builder(
+-                &gst::Caps::builder("audio/x-vorbis").build(),
+-            )
+-            .build();
++            let audio_caps = if iris {
++                gst::Caps::builder("audio/mpeg").field("mpegversion", 4i32).build()
++            } else {
++                gst::Caps::builder("audio/x-vorbis").build()
++            };
++            let audio_profile = gst_pbutils::EncodingAudioProfile::builder(&audio_caps).build();
+             container_profile = container_profile.add_profile(audio_profile);
+         }
+ 
+--- a/src/utils.rs
++++ b/src/utils.rs
+@@ -32,7 +32,9 @@
+ }
+ 
+ pub fn video_file_name(video_format: crate::VideoFormat) -> String {
+-    let format = video_format.as_str();
++    let iris = matches!(std::env::var("LMI_IRIS_H264").as_deref(), Ok("1"))
++        && gst::ElementFactory::find("v4l2h264enc").is_some();
++    let format = if iris { "mp4" } else { video_format.as_str() };
+     let file_name = if let Ok(date_time) = glib::DateTime::now_local() {
+         let f_date = date_time.format(DATE_FORMAT).unwrap();
+         // TRANSLATORS Do NOT translate {date}. This will appear as, e.g.

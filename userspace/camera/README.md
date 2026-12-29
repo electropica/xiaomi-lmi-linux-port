@@ -1,6 +1,8 @@
 # Caméras : état et historique
 
-La caméra arrière a produit des images, mais l’aperçu peut devenir noir et certaines photos sont déformées. La caméra avant a fourni une image reconnaissable et le mécanisme pop-up a effectué des cycles sous supervision. Une candidate expérimentale a corrigé l'orientation de l'aperçu avant et produit une courte vidéo portrait, mais l'image était sombre et l'aperçu saccadé ; elle n'est pas installée définitivement. La qualité d’image, la fluidité et la commande automatique restent à fiabiliser.
+**Latest experimental status:** a hardware H.264/AAC Snapshot candidate has been built and installed, but has not yet been tested with a real camera. The earlier `videorate` candidate was removed after a 720p recording crash. See [the Iris candidate and limits](snapshot-iris-candidate/README.md).
+
+The rear camera has produced images, although black previews and distorted photographs have occurred. The front camera has shown a recognizable image and the pop-up has completed supervised cycles. The installed experimental candidate includes front-preview orientation work; image quality, video smoothness and reliable automatic movement still require validation.
 
 - [Checklist caméras et derniers essais](../../docs/status/CAMERA-CHECKLIST.md).
 - [Éléments locaux encore à intégrer au dépôt](../../docs/status/PUBLICATION-AUDIT.md).
