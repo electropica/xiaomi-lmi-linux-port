@@ -1,3 +1,5 @@
+I'll produce the translation as requested.
+
 # Camera application on the permanent Linux 7 boot — engine gate and explained refusal
 
 Date: 2026-10-27

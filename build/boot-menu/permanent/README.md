@@ -1,6 +1,6 @@
-# Menu de démarrage : historique
+# Boot menu: history
 
-> **Attention au contexte :** les instructions et résultats ci-dessous concernent des images et noyaux datés. Ils ne prouvent pas l’identité du menu 7.3 actuellement installé. Voir [l’état 7.3](../../../docs/status/LINUX-7.3-HANDSET.md) avant toute utilisation.
+> **Watch the context:** the instructions and results below concern dated images and kernels. They do not prove the identity of the 7.3 menu currently installed. See [the 7.3 state](../../../docs/status/LINUX-7.3-HANDSET.md) before any use.
 
 ## 2026-10-23: permanent dualboot installed and read-back verified
 

@@ -1,16 +1,16 @@
 # Power diagnostics and decision summary
 
-## Lire ce dossier
+## Reading this directory
 
-Cette page rassemble de nombreux journaux techniques historiques. Pour les résultats et prochaines pistes, commencez par la [checklist batterie](../../../docs/status/BATTERIE-CHECKLIST-2026-12-03.md).
+This page collects historical technical logs. For the current device, start with the [Linux 7.4 checklist](../../../docs/kernels/linux-7.4/CHECKLIST.md); the [battery checklist](../../../docs/status/BATTERIE-CHECKLIST-2026-12-03.md) records older tests.
 
-- **Téléphone actuel :** Linux 7.3.7 ; voir [son état](../../../docs/status/LINUX-7.3-HANDSET.md).
-- **Résultats récents :** la décharge estimée est inférieure à plusieurs relevés sous 7.2 ; la cause du gain n’est pas encore identifiée.
-- **Limite :** les chiffres issus de la jauge ne sont pas des mesures électriques calibrées.
+- **Historical phone:** Linux 7.3.7; see its [status](../../../docs/status/LINUX-7.3-HANDSET.md).
+- **Historical results:** estimated discharge was lower than in several 7.2 readings; the cause was not identified.
+- **Limitation:** gauge-derived figures are not calibrated electrical measurements.
 
-Les sections datées ci-dessous décrivent les conditions de leur propre essai. Les mots « current » ou « latest » dans ces archives ne désignent pas nécessairement l’état actuel.
+The dated sections below describe their own test conditions. “Current” or “latest” in these archives does not necessarily mean the present state.
 
-## Archives détaillées
+## Detailed archives
 
 ## Short automatic-suspend control after homedrag7 — 2026-10-18
 

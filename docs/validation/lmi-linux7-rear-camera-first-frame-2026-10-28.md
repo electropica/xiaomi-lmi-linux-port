@@ -1,12 +1,11 @@
-# Linux 7 : première trame de la caméra arrière — 28 octobre 2026
+# Linux 7: first frame from the rear camera — 28 October 2026
 
-Sur le Poco F2 Pro, avec le noyau communautaire caméra et torche, la caméra arrière OV13B10 est détectée. Les formats du chemin média ont été vérifiés en mode TRY, puis une seule trame a été acquise par `/dev/video0` avec des liens temporaires et les formats et liens initiaux restaurés et relus.
+On the Poco F2 Pro, with the community camera and torch kernel, the OV13B10 rear camera is detected. The media pipeline formats were verified in TRY mode, then a single frame was acquired via `/dev/video0` with temporary links, after which the initial formats and links were restored and read back.
 
-- Chemin observé : OV13B10 → CSIPHY1 → CSID0 → VFE0 RDI0 → vidéo0.
-- Format accepté et capturé : SGRBG10P, 1364 × 768, un plan, 1712 octets par ligne, 1 314 816 octets. Une image de scène est visible après forte amplification ; la trame est très sombre et bruitée.
-- Le producteur PipeWire existant exige une capture monoplane NV12 et ne peut donc pas exploiter ce flux multiplan Bayer. L'aperçu dans Snapshot, la qualité, l'exposition et les performances restent à développer et qualifier.
-- Le décodeur de diagnostic doit respecter la disposition RAW10 décrite par la documentation V4L2 (quatre octets de poids forts suivis d'un octet contenant les deux bits faibles de chaque pixel), l'ordre GRBG et le remplissage des lignes.
-- Il ne s'agit pas d'une validation de l'appareil photo complet ni de la caméra avant. Aucune modification du noyau ou installation supplémentaire n'a été effectuée pour cette capture.
+- Observed path: OV13B10 → CSIPHY1 → CSID0 → VFE0 RDI0 → video0.
+- Accepted and captured format: SGRBG10P, 1364 × 768, one plane, 1712 bytes per line, 1 314 816 bytes. A scene image is visible after strong amplification; the frame is very dark and noisy.
+- The existing PipeWire producer requires an NV12 single-plane capture and therefore cannot use this multiplanar Bayer stream. The preview in Snapshot, the quality, the exposure and the performance still remain to be developed and qualified.
+- The diagnostic decoder must respect the RAW10 layout described by the V4L2 documentation (four most-significant-weight bytes followed by one byte containing the two least significant bits of each pixel), the GRBG order and the line padding.
+- This is not a validation of the full camera device or of the front camera. No kernel modification or additional installation was performed for this capture.
 
-Le premier outil de diagnostic proposé présentait des divergences d'ABI et une énumération pouvant boucler ; une lecture a précédé un écran noir et un redémarrage forcé. Le lien causal avec le blocage ou la veille reste inconnu. Une copie corrigée a été contrôlée par tailles, offsets et numéros ioctl, dont compilation ARM64 et exécution sous émulation ; ses réglages ont été restaurés après l'acquisition. Les journaux et l'image restent privés.
-
+The first diagnostic tool that was proposed had ABI discrepancies and an enumeration that could loop; one read preceded a black screen and a forced restart. The causal link with the freeze or with sleep remains unknown. A corrected copy was checked by sizes, offsets and ioctl numbers, including ARM64 compilation and execution under emulation; its settings were restored after the acquisition. The logs and the image remain private.

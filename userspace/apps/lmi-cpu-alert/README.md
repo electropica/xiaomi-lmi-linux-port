@@ -1,12 +1,10 @@
-# Garde CPU : alerte sans arrêt de processus
+# CPU watchdog: continuous process alerts
 
-Le téléphone utilise une variante du garde MiniMax qui journalise une charge
-soutenue, sans arrêter d'application. L'ancien exécutable reste en place sur
-l'appareil ; une surcharge systemd lance `lmi-cpu-alert.py` à sa place.
+The phone uses a variant of the MiniMax watchdog that logs sustained load
+without stopping the application. The old executable remains in place on
+the device; a systemd override launches `lmi-cpu-alert.py` instead.
 
-La recette locale v4 a été adaptée pour installer ce comportement sous son
-nom de garde initial. La recette v4 complète n'est pas présente dans ce dépôt.
-Cette alerte n'est pas une mesure de consommation et ne démontre pas qu'une
-application est défectueuse. Le seuil et les événements sont dans le journal
-systemd. La syntaxe Python et l'absence d'appel à `stop_process` dans la boucle
-ont été vérifiées ; un essai de surcharge sur appareil reste à faire.
+The local recipe v4 was adapted to install this behaviour under its original
+watchdog name. The complete v4 recipe is not present in this repository.
+This alert is not a consumption measurement and does not demonstrate that an
+application is faulty. The threshold and the events are in the systemd log. The Python syntax and the absence of a call to `stop_process` in the loop have been verified; an override test on the device still needs to be done.

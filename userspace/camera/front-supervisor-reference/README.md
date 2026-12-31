@@ -1,12 +1,12 @@
-# Lanceur supervisé de la caméra avant : référence expérimentale
+# Supervised front camera launcher: experimental reference
 
-Ce dossier publie la logique et les dépendances principales du lanceur expérimental utilisé pour les essais supervisés du pop-up : `essai_supervise.py`, le backend Hall/moteur, le confinement de l'application et les contrôles de visibilité. Le lanceur est prévu pour un noyau et un DTB expérimentaux précis, une application isolée et des helpers à des chemins déterminés ; il ne constitue **pas** un service installé ni un lanceur prêt à l'emploi.
+This repository publishes the logic and main dependencies of the experimental launcher used for supervised pop-up trials: `essai_supervise.py`, the Hall/motor backend, application confinement and the visibility checks. The launcher is intended for a specific experimental kernel and DTB, an isolated application and helpers at determined paths; it is **not** an installed service nor a ready-to-use launcher.
 
-Les données de calibration et la configuration propres au téléphone ne sont pas publiées. Leurs empreintes ont été remplacées par `REDACTED_…` dans les deux fichiers concernés : ces contrôles échouent volontairement. Les binaires, données personnelles et fichiers de calibration sont absents. Ne pas supprimer ni contourner ces contrôles pour faire bouger le moteur : une intégration réelle demande une procédure de qualification, des données adaptées à l'appareil et une revue du matériel.
+The calibration data and phone-specific configuration are not published. Their fingerprints have been replaced by `REDACTED_…` in both files concerned: these checks fail deliberately. The binaries, personal data and calibration files are absent. Do not remove or bypass these checks to make the motor move: a real integration requires a qualification procedure, device-appropriate data and a hardware review.
 
 ```sh
 python3 -B essai_supervise.py --plan
 python3 -m unittest discover -s . -p 'test_*.py'
 ```
 
-Le mode plan ne commande pas le matériel ; les 39 tests passent en simulation. Des cycles réels supervisés ont été observés sur une candidate, mais les simulations et observations ne prouvent pas la sécurité en cas de panne, blocage ou coupure. La caméra ne doit pas être installée sur la seule foi de ce dossier. Le code est conservé comme référence, avec ses chemins et contraintes historiques, afin de préparer une intégration revue et reproductible.
+Plane mode does not command the hardware; the 39 tests run in simulation. Real supervised cycles were observed on one candidate unit, but simulations and observations do not prove safety in the event of failure, jamming or power loss. The camera must not be installed on the sole basis of this repository. The code is kept as a reference, with its historical paths and constraints, in order to prepare a reviewed and reproducible integration.

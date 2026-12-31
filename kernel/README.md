@@ -1,15 +1,15 @@
-# Noyau : où trouver les informations
+# Kernel: where to find information
 
-Le téléphone de test utilise Linux **7.4.0**. La construction complète de l’image à partir des sources reste à documenter et vérifier. Les configurations et correctifs présents ici ne constituent pas à eux seuls une image prête à flasher.
+The test phone runs Linux **7.4.0**. Building the complete image from source still needs documentation and verification. The configurations and patches here do not by themselves constitute a flashable image.
 
-- [État du port 7.4](../docs/status/LINUX-7.4-PORT.md) : avancées et limites de provenance.
-- [Travaux expérimentaux Linux 7](experimental/linux7/README.md) : correctifs et observations, dont de nombreux essais 7.2 historiques.
-- [Diagnostics batterie et veille](diagnostics/power/README.md) : traces et essais détaillés.
-- [Guide du dépôt](../docs/GUIDE.md) : aide à la lecture des résultats.
+- [Linux 7.4 port status](../docs/status/LINUX-7.4-PORT.md): progress and provenance limitations.
+- [Experimental Linux 7 work](experimental/linux7/README.md): patches and observations, including many historical 7.2 tests.
+- [Battery and suspend diagnostics](diagnostics/power/README.md): traces and detailed tests.
+- [Repository guide](../docs/GUIDE.md): how to interpret results.
 
-La section ci-dessous décrit la provenance **historique du noyau D-v43 / 4.19**. Elle ne décrit pas le noyau 7.4 actuel.
+The section below describes the **historical D-v43 / 4.19 kernel** provenance, not the current 7.4 kernel.
 
-## Historique : provenance du noyau D-v43
+## Historical D-v43 kernel provenance
 
 Upstream repository:
 

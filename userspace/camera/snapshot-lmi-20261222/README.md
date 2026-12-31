@@ -1,25 +1,25 @@
-# Snapshot 48 : candidate lmi expérimentale
+# Snapshot 48: experimental lmi candidate
 
-Ce patch regroupe la source de l'application utilisée pendant les essais isolés : choix de qualité par caméra, adaptation de l'aperçu, communication avec le superviseur externe et rotation de 90° ciblée sur le capteur avant lmi. Il est basé sur Snapshot 48.0.1 ; il ne comprend ni le superviseur ni les pilotes, le noyau ou libcamera. Il **ne constitue pas une installation prête à l'emploi**.
+This patch brings together the source of the application used during isolated trials: per-camera quality selection, preview adaptation, communication with the external supervisor and rotation of 90° targeted at the sensor before lmi. It is based on Snapshot 48.0.1; it includes neither the supervisor nor the drivers, the kernel or libcamera. It **is not a ready-to-use installation**.
 
-La version compilée a affiché les deux aperçus et Julien a confirmé le sens de l'aperçu avant. Une courte vidéo portrait a été enregistrée ; l'image est sombre, l'aperçu saccadé et des erreurs GTK subsistent. Les comportements après panne ou perte d'alimentation ne sont pas validés. Aucun fonctionnement quotidien ou sûreté du moteur ne sont garantis.
+The compiled build displayed both previews and Julien confirmed the direction of the front preview. A short portrait video was recorded; the image is dark, the preview is jerky and GTK errors remain. Behaviour after a fault or power loss has not been validated. No day-to-day operation or engine safety is guaranteed.
 
-## Reconstituer la source
+## Reconstructing the source
 
-Télécharger l'archive officielle `snapshot-48.0.1.tar.xz` depuis <https://download.gnome.org/sources/snapshot/48/> puis exécuter :
+Download the official `snapshot-48.0.1.tar.xz` archive from <https://download.gnome.org/sources/snapshot/48/> then run:
 
 ```sh
 sh prepare-source.sh /chemin/snapshot-48.0.1.tar.xz /chemin/source-lmi
 ```
 
-La recette vérifie le SHA-256 de l'archive et applique le patch sans fuzz. L'extraction reconstituée a été comparée à la source compilée, hors `src/config.rs` généré et fichier `.orig`. La préparation ne construit rien. Snapshot est distribué sous GPL-3.0-or-later ; consulter la licence de l'archive officielle.
+The recipe checks the SHA-256 of the archive and applies the patch without fuzz. The reconstructed extraction was compared with the compiled source, apart from the generated `src/config.rs` and the `.orig` file. The preparation builds nothing. Snapshot is distributed under GPL-3.0-or-later; consult the licence of the official archive.
 
-## Construire dans un environnement ARM64 isolé
+## Building in an isolated ARM64 environment
 
-La recette `build-source-arm64.sh` ne dépend pas des chemins WSL du projet. Elle nécessite notamment Meson, Ninja, Git, Rust/Cargo avec Clippy, gettext, les outils GLib, `desktop-file-validate`, `xmllint`, et les paquets de développement GLib ≥ 2.75, GTK ≥ 4.16, libadwaita ≥ 1.7 et GStreamer (core, video et plugins-bad ≥ 1.20). Les versions réellement installées doivent satisfaire les contraintes de Meson et du fichier `Cargo.lock`.
+The `build-source-arm64.sh` recipe does not depend on the project's WSL paths. It requires in particular Meson, Ninja, Git, Rust/Cargo with Clippy, gettext, the GLib tools, `desktop-file-validate`, `xmllint`, and the development packages GLib ≥ 2.75, GTK ≥ 4.16, libadwaita ≥ 1.7 and GStreamer (core, video and plugins-bad ≥ 1.20). The versions actually installed must satisfy the constraints of Meson and of the `Cargo.lock` file.
 
-Dans la source préparée, constituer d'abord le répertoire des dépendances Cargo avec accès réseau : `cargo vendor --locked vendor`. Puis, depuis ce répertoire de scripts, lancer `bash build-source-arm64.sh /chemin/source-lmi /chemin/build-neuf`. La compilation et les tests tournent ensuite hors réseau avec `-D warnings` et le résultat est placé dans un répertoire de staging, sans installation système. Voir la [documentation Cargo](https://doc.rust-lang.org/cargo/commands/cargo-vendor.html) pour le fonctionnement et la configuration de `cargo vendor`.
+In the prepared source, first create the Cargo dependencies directory with network access: `cargo vendor --locked vendor`. Then, from this scripts directory, launch `bash build-source-arm64.sh /chemin/source-lmi /chemin/build-neuf`. Compilation and tests then run offline with `-D warnings` and the result is placed in a staging directory, without system installation. See the [Cargo documentation](https://doc.rust-lang.org/cargo/commands/cargo-vendor.html) for how `cargo vendor` works and is configured.
 
-Cette recette a été exécutée avec succès dans le nouvel environnement ARM64 isolé ; les tests prévus sont passés. Elle ne fige pas les versions des dépendances système et ne garantit pas une reproduction octet pour octet. Le résultat doit encore être validé sur l'appareil avant tout déploiement.
+This recipe was successfully run in the new isolated ARM64 environment; the planned tests passed. It does not pin the versions of the system dependencies and does not guarantee a byte-for-byte reproduction. The result still has to be validated on the device before any deployment.
 
-Le patch `rendu-sans-offload-candidate.patch` est une **option de diagnostic supplémentaire**, à appliquer après le patch principal. Il ajoute `LMI_DISABLE_OFFLOAD=1` pour comparer le rendu GTK sans sous-surface. Cette variante a été compilée et ses tests logiciels sont passés, mais son résultat matériel n'est pas encore établi. Aucune option ne valide à elle seule la qualité vidéo ou les performances.
+The `rendu-sans-offload-candidate.patch` patch is an **additional diagnostic option**, to be applied after the main patch. It adds `LMI_DISABLE_OFFLOAD=1` to compare the GTK rendering without sub-surface. This variant was compiled and its software tests passed, but its hardware result is not yet established. No option alone validates video quality or performance.

@@ -1,6 +1,6 @@
 # lmi Linux7 experimental checkpoint
 
-> **Repère :** ce document conserve des essais et recettes Linux 7 historiques, dont 7.2.12. Le téléphone est passé à 7.3.7 ; consultez [l’état du port 7.3](../../../docs/status/LINUX-7.3-PORT.md) avant d’utiliser ces indications.
+> **Context:** this document records historical Linux 7 tests and recipes, including 7.2.12. See the [Linux 7.4 port status](../../../docs/status/LINUX-7.4-PORT.md) before using these instructions.
 
 This branch isolates the7.2.12 bring-up from the working downstream4.19 system.
 The operator temporarily booted a RAM observer and recovered its live USB log.

@@ -1,14 +1,14 @@
-# Candidate libcamera : arrêt des flux
+# Candidate libcamera: stream shutdown
 
 **Later experiment:** `softisp-black-reconfigure.patch` resets the black-level measurement state when the software ISP is reconfigured. It addresses a possible stale exposure/gain state that could leave the black level at its maximum. The patched packages were installed, and rear preview survived several reopenings and a short recording. This is not proof that the observed black-screen cause was conclusively identified or eliminated; the patch applies after the locally retained front-LUT changes, not directly to pristine Debian source.
 
-Ce patch expérimental regroupe les correctifs locaux de couleur et de rotation arrière ainsi que des adaptations de la gestion des messages et tampons à l'arrêt du traitement logiciel. Il vise la source **Debian libcamera 0.4.0-7**, avec ses patchs Debian déjà appliqués. Il reprend notamment les commits amont `72a890e11ada`, `9bc8b6a573a6`, `b72d78947557`, `ba4715ffedea`, `cd32e069ecf2` et `86ffaf936dc6`, ainsi qu'un test sélectif et une surcharge de compatibilité. Consulter les licences et mentions de la source Debian et de libcamera.
+This experimental patch bundles the local colour and rear-rotation fixes together with adaptations of message and buffer handling to the shutdown of software processing. It targets the **Debian libcamera 0.4.0-7** source, with its Debian patches already applied. In particular it carries over the upstream commits `72a890e11ada`, `9bc8b6a573a6`, `b72d78947557`, `ba4715ffedea`, `cd32e069ecf2` and `86ffaf936dc6`, as well as a selective test and a compatibility override. Consult the licences and notices of the Debian source and of libcamera.
 
-Le paquet candidat a été compilé, le test `message` est passé et les symboles exportés et dépendances contrôlés étaient conservés. Une comparaison de symboles n'établit pas toute la compatibilité ABI. Des captures arrière et quelques bascules supervisées ont fonctionné avec chargement isolé ; la fluidité et la qualité d'image restent insuffisantes. **Non installé durablement, non validé pour un usage quotidien.**
+The candidate package was built, the `message` test passed, and the exported symbols and checked dependencies were preserved. A symbol comparison does not establish full ABI compatibility. Rear captures and a few supervised toggles worked with isolated loading; smoothness and image quality remain insufficient. **Not durably installed, not validated for everyday use.**
 
-## Préparation de la source
+## Preparing the source
 
-Récupérer et vérifier auprès de Debian la source signée `libcamera_0.4.0-7.dsc` et ses archives, puis l'extraire avec `dpkg-source -x`. Empreintes SHA-256 des fichiers utilisés :
+Obtain and verify with Debian the signed source `libcamera_0.4.0-7.dsc` and its archives, then extract it with `dpkg-source -x`. SHA-256 fingerprints of the files used:
 
 ```text
 4bea748710fdc0dec694e19e0a838f4329da5f8fc851725a8820848cbda46279  libcamera_0.4.0-7.dsc
@@ -16,10 +16,10 @@ Récupérer et vérifier auprès de Debian la source signée `libcamera_0.4.0-7.
 e1e1a9a0726cf7e446926ac849018a02f9b497951062e1982be761a039ce6271  libcamera_0.4.0-7.debian.tar.xz
 ```
 
-Depuis ce répertoire : `sh prepare-source.sh /chemin/source-debian-extraite /chemin/candidate`. Les dix fichiers d'entrée sont vérifiés et le patch appliqué sans fuzz. Cette préparation ne compile pas.
+From this directory: `sh prepare-source.sh /chemin/source-debian-extraite /chemin/candidate`. The ten input files are verified and the patch is applied without fuzz. This preparation does not build.
 
-## Construire dans un environnement isolé ARM64
+## Building in an isolated ARM64 environment
 
-Installer au préalable les dépendances Debian indiquées dans `debian/control`, ainsi que les outils Debian de construction, Meson, Ninja et Python, puis lancer `bash build-source-arm64.sh /chemin/candidate /chemin/build-neuf`. La recette vérifie les dépendances, désactive la documentation pour le profil `nodoc`, construit des paquets locaux avec `-Werror`, lance le test `message` et refuse un journal contenant des warnings ou erreurs. Elle n'installe rien. Le [runner isolé](../../../build/arm64-build-env/README.md) traite une diversion libc historique dans une couche privée, puis compare les dépendances des paquets à une référence. Les dépendances JPEG et SDL supplémentaires de `cam` sont acceptées uniquement si les bibliothèques correspondantes sont effectivement liées ; toute autre différence bloque la validation.
+First install the Debian dependencies listed in `debian/control`, along with the Debian build tools, Meson, Ninja and Python, then run `bash build-source-arm64.sh /chemin/candidate /chemin/build-neuf`. The recipe checks the dependencies, disables documentation for the `nodoc` profile, builds local packages with `-Werror`, runs the `message` test and rejects a log containing warnings or errors. It installs nothing. The [isolated runner](../../../build/arm64-build-env/README.md) handles a historic libc diversion in a private layer, then compares the packages' dependencies against a reference. The additional JPEG and SDL dependencies of `cam` are accepted only if the corresponding libraries are actually linked; any other difference blocks validation.
 
-Le build dans le nouvel environnement a réussi après deux reprises. Les signatures IPA, le test `message` et les symboles exportés par les deux bibliothèques ont été contrôlés ; les dépendances supplémentaires JPEG et SDL correspondent à des bibliothèques effectivement liées à `cam`. La recette corrigée **n'a pas encore été exécutée d'un seul bout dans un environnement vierge** et ne fige pas les dépendances système. Elle ne remplace ni la vérification complète de l'ABI ni une procédure d'installation et de retour arrière validée.
+The build in the new environment succeeded after two attempts. The IPA signatures, the `message` test and the symbols exported by the two libraries were checked; the additional JPEG and SDL dependencies correspond to libraries actually linked into `cam`. The corrected recipe **has not yet been run end to end in a clean environment** and does not pin system dependencies. It replaces neither a complete ABI verification nor a validated installation and rollback procedure.

@@ -1,14 +1,14 @@
 # Snapshot 48 experimental patches
 
-## État actuel
+## Current status
 
-Une première version expérimentale de Snapshot 48 avec choix de résolution a été construite et installée sur le téléphone. Le choix de résolution a été vu dans les réglages, mais la résolution effective d’une vidéo enregistrée reste à vérifier. La caméra avant et son aperçu ont été vus lors d’un essai séparé et supervisé.
+A first experimental version of Snapshot 48 with resolution selection has been built and installed on the phone. The resolution choice was seen in the settings, but the effective resolution of a recorded video still remains to be verified. The front camera and its preview were seen during a separate, supervised trial.
 
-Une version suivante, `48.0.1-1+lmiqualityclose2`, a été compilée et empaquetée sur le PC. Elle **n’est pas installée ni testée sur le téléphone**. Son correctif supplémentaire et sa recette locale ne sont pas encore intégrés à ce dossier ; la compilation ne prouve pas le comportement du mécanisme ni la qualité de l’enregistrement.
+A later version, `48.0.1-1+lmiqualityclose2`, has been compiled and packaged on the PC. It is **not installed or tested on the phone**. Its additional fix and its local recipe are not yet integrated into this folder; the compilation does not prove the behavior of the mechanism or the quality of the recording.
 
-Le superviseur utilisé pour l’essai commande lui-même la sortie et la rentrée du module. Il ne lit pas la nouvelle clé de position proposée dans la version suivante : ne pas considérer la gestion automatique du moteur comme acquise.
+The supervisor used for the trial commands the module's extension and retraction itself. It does not read the new position key proposed in the later version: do not consider automatic motor management as established.
 
-## Correctifs historiques présents ici
+## Historical fixes present here
 
 These patches target the upstream `gnome-snapshot` 48.0.1 source. They do not operate the pop-up motor and do not provide automatic motor lifecycle management.
 

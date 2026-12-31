@@ -1,24 +1,24 @@
-# Snapshot et caméra : recherches cloud de Dot
+# Snapshot and camera: Dot's cloud research
 
-Ces résultats sont rapportés par Dot après des essais en environnement cloud, sans téléphone. Les archives ont été inventoriées et les bilans principaux lus ; leurs scripts et correctifs n’ont pas encore été revus ni reproduits indépendamment. Les candidats Rust ne sont ni compilés ni installés. Ils ne constituent pas une correction validée sur l’appareil.
+These results are reported by Dot after tests in a cloud environment, without a phone. The archives have been inventoried and the main summaries read; their scripts and patches have not yet been reviewed or independently reproduced. The Rust candidates are neither compiled nor installed. They do not constitute a validated fix on the device.
 
-## Candidats Snapshot
+## Snapshot candidates
 
-Dot a préparé quatre correctifs expérimentaux concernant :
+Dot has prepared four experimental patches concerning:
 
-1. la fermeture de l’application après finalisation d’un enregistrement ;
-2. le choix de résolution et le traitement explicite des capacités absentes, vides ou incompatibles ;
-3. l’application différée d’un changement de résolution après la capture ;
-4. l’actualisation de la liste de résolutions lorsque l’objectif change.
+1. closing the application after an recording has been finalized;
+2. resolution selection and explicit handling of missing, empty or incompatible capabilities;
+3. deferred application of a resolution change after capture;
+4. refreshing the list of resolutions when the lens changes.
 
-Les rapports décrivent des vérifications d’application des patchs et de syntaxe, et des bancs à sources synthétiques utilisant notamment GTK, Adwaita et GStreamer. Certains bancs reproduisent la logique du candidat en Python : ils ne démontrent pas le comportement du code Rust de Snapshot, de PipeWire ou du matériel du téléphone. Les correctifs et leur ordre d’application doivent être revus ensemble avant tout build demandé à l’opérateur. Aucun ne valide la gestion du moteur pop-up.
+The reports describe patch application and syntax checks, and synthetic source rigs using GTK, Adwaita and GStreamer in particular. Some rigs reproduce the candidate's logic in Python: they do not demonstrate the behavior of Snapshot's Rust code, of PipeWire or of the phone's hardware. The patches and their order of application must be reviewed together before any build requested from the operator. None validates the management of the pop-up motor.
 
-## Aperçu arrière et photos
+## Rear preview and photos
 
-Dot a préparé un collecteur et des sondes expérimentales pour distinguer l’absence de trames, des trames noires et des trames figées ; les résultats décrits concernent des flux synthétiques. Pour l’aperçu noir après suppression, une distinction à vérifier sur l’application réelle est la suppression de la dernière photo, qui peut déclencher le retour automatique depuis la galerie, par rapport à la suppression d’une photo parmi plusieurs.
+Dot has prepared a collector and experimental probes to distinguish missing frames, black frames and frozen frames; the results described concern synthetic streams. For the black preview after deletion, one distinction to verify on the actual application is the deletion of the last photo, which may trigger automatic return from the gallery, as compared with the deletion of a photo among several.
 
-Des expériences séparées illustrent les effets possibles d’un pas de ligne RAW10 erroné et d’une orientation JPEG globale. Ce sont des **signatures synthétiques**, pas une preuve de la cause des photos déformées du téléphone. Le rapport de tri JPEG indique que le test Glycin n’a pas abouti dans le cloud : aucune conclusion Glycin ne doit en être tirée.
+Separate experiments illustrate the possible effects of an erroneous RAW10 line stride and of a global JPEG orientation. These are **synthetic signatures**, not proof of the cause of the phone's distorted photos. The JPEG sorting report indicates that the Glycin test did not succeed in the cloud: no Glycin conclusion should be drawn from it.
 
-## Suite
+## Next steps
 
-Revoir les sources et les correctifs sur une copie isolée, identifier le paquet Snapshot actuellement utilisé, puis choisir un essai ciblé avec critère de réussite et retour arrière. Ne pas publier de photos personnelles, calibration, journaux privés ou images générées avec cette synthèse.
+Review the sources and the patches on an isolated copy, identify the Snapshot package currently in use, then choose a targeted trial with a success criterion and a rollback. Do not publish personal photos, calibration, private logs or images generated with this summary.

@@ -1,29 +1,29 @@
-# Environnement de test Debian ARM64
+# Debian ARM64 test environment
 
-Ces scripts expérimentaux préparent un chroot Debian trixie ARM64 et lancent, à la demande de l'opérateur, les recettes Snapshot ou libcamera sans dépendre des anciens caches WSL. Ils ne contactent pas le téléphone et n'installent pas les produits construits. L'environnement télécharge des paquets et utilise plusieurs gigaoctets ; l'émulation ARM64 peut être lente.
+These experimental scripts prepare an ARM64 Debian trixie chroot and launch, at the operator's request, the Snapshot or libcamera recipes without relying on the old WSL caches. They do not contact the phone and do not install the products built. The environment downloads packages and uses several gigabytes; ARM64 emulation can be slow.
 
-Sur un hôte Linux avec `debootstrap`, `debian-archive-keyring`, `unshare` et le support `binfmt_misc`/QEMU ARM64 activé, vérifier le plan puis créer un répertoire neuf sur un système de fichiers Linux :
+On a Linux host with `debootstrap`, `debian-archive-keyring`, `unshare` and `binfmt_misc`/QEMU ARM64 support enabled, check the plan then create a new directory on a Linux file system:
 
 ```sh
 sudo bash bootstrap.sh --plan /chemin/absolu/chroot-neuf
 sudo bash bootstrap.sh --execute /chemin/absolu/chroot-neuf
 ```
 
-La seconde commande télécharge Debian et les dépendances de build : elle ne compile pas le projet. Si elle échoue, le répertoire partiel est conservé pour diagnostic ; ne pas le réutiliser comme environnement complet.
+The second command downloads Debian and the build dependencies: it does not compile the project. If it fails, the partial directory is kept for diagnosis; do not reuse it as a complete environment.
 
-Chaque build a besoin d'un identifiant neuf. Les sources sont téléchargées et vérifiées, les dépendances Cargo sont récupérées pour Snapshot, puis les scripts du dépôt construisent dans le chroot :
+Each build needs a fresh identifier. The sources are downloaded and verified, the Cargo dependencies are fetched for Snapshot, then the repository's scripts build inside the chroot:
 
 ```sh
 sudo bash run-build.sh /chemin/absolu/chroot-neuf snapshot essai-snapshot-1
 sudo bash run-build.sh /chemin/absolu/chroot-neuf libcamera essai-libcamera-1
 ```
 
-Les résultats sont sous `chroot-neuf/work/<identifiant>/output` ; les logs sont à conserver en cas d'échec. Ne pas relancer avec le même identifiant : en choisir un autre après diagnostic. Les recettes rejettent les warnings détectés dans leurs journaux de construction. Elles ne préservent pas encore le cache entre essais.
+The results are under `chroot-neuf/work/<identifiant>/output`; the logs should be kept in case of failure. Do not rerun with the same identifier: choose another one after diagnosis. The recipes reject warnings detected in their build logs. They do not yet preserve the cache between attempts.
 
-La recette libcamera désactive la génération de documentation pour le profil `nodoc`. Dans le chroot de test, une diversion historique du chargeur libc peut provoquer des warnings `dpkg-shlibdeps` : le runner vérifie son état, travaille dans une couche privée temporaire de la base dpkg et compare les dépendances des six paquets à une référence précédente. La base du chroot reste inchangée. Les dépendances JPEG et SDL de l'outil `cam` sont acceptées si leurs bibliothèques sont effectivement liées au binaire ; toute autre différence interrompt la validation.
+The libcamera recipe disables documentation generation for the `nodoc` profile. In the test chroot, a legacy diversion of the libc loader can cause `dpkg-shlibdeps` warnings: the runner checks its state, works in a temporary private layer of the dpkg base and compares the dependencies of the six packages against a previous reference. The chroot's base remains unchanged. The JPEG and SDL dependencies of the `cam` tool are accepted if their libraries are actually linked to the binary; any other difference interrupts the validation.
 
-Pour l'échec libcamera déjà survenu lors de la génération de documentation, `resume-libcamera.sh /chemin/chroot identifiant-libcamera` reprend les objets du build concerné. Cette reprise est spécifique à cette erreur et à la référence de dépendances documentée ; elle ne remplace pas un diagnostic d'autres échecs.
+For the libcamera failure that already occurred during documentation generation, `resume-libcamera.sh /chemin/chroot identifiant-libcamera` resumes the objects of the build concerned. This resumption is specific to this error and to the documented dependency reference; it does not replace diagnosing other failures.
 
-Si cette première reprise a échoué sur des répertoires `Documentation` non vides, `resume-libcamera-doc.sh /chemin/chroot identifiant-libcamera` supprime uniquement les trois répertoires HTML générés après contrôle de leurs chemins, puis réutilise les objets compilés. Elle ne modifie pas les données du téléphone.
+If this first resumption failed on non-empty `Documentation` directories, `resume-libcamera-doc.sh /chemin/chroot identifiant-libcamera` deletes only the three generated HTML directories after checking their paths, then reuses the compiled objects. It does not modify the phone's data.
 
-Le bootstrap a été exécuté sur WSL avec une intervention pour rétablir `/proc` et `/sys`, depuis corrigée dans le script. Snapshot a ensuite été construit avec succès ; libcamera a été construit après reprises et revue des dépendances. Les dernières corrections n'ont pas encore été rejouées d'un seul bout dans un chroot vierge. Les paquets système ne sont pas figés : ils peuvent évoluer ou disparaître, donc cette recette n'assure pas une reproduction octet pour octet. Comparer les versions et valider ABI, signatures et comportement matériel avant tout déploiement.
+The bootstrap was run on WSL with manual intervention to restore `/proc` and `/sys`, since fixed in the script. Snapshot was then built successfully; libcamera was built after resumptions and review of the dependencies. The latest fixes have not yet been replayed end to end in a pristine chroot. The system packages are not pinned: they may evolve or disappear, so this recipe does not guarantee byte-for-byte reproduction. Compare versions and validate ABI, signatures and hardware behaviour before any deployment.

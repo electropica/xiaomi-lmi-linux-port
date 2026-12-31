@@ -1,54 +1,54 @@
-# Photos (Koko) sur Xiaomi lmi
+# Photos (Koko) on Xiaomi lmi
 
-## État validé le 3 octobre 2026
+## State validated on 3 October 2026
 
-L'opérateur confirme l'ouverture de l'image de test, le retour à la galerie
-et l'absence de clavier après les corrections. Une capture distante montre la
-miniature visible sans sélection. Les helpers sont installés sur le téléphone
-et ajoutés à la recette des applications ; aucun nouveau build n'a été lancé.
+The operator confirms opening the test image, returning to the gallery
+and the absence of a keyboard after the corrections. A remote capture shows the
+thumbnail visible without selection. The helpers are installed on the phone
+and added to the applications' recipe; no new build was launched.
 
-Le lanceur active le mode mobile Kirigami, le thème Breeze et QT_IM_MODULE=compose
-uniquement pour Photos. Le clavier virtuel de recherche/saisie reste à tester :
-ce choix évite l'activation Wayland indésirable et ne corrige pas le clavier
-des autres applications. Avec le runtime GPU lmi présent, il utilise Zink/RHI,
-testé à environ 67 Mo de mémoire de scope. Sans ce runtime, il revient au rendu
-Qt Quick logiciel, dont les icônes de navigation restent imparfaites.
+The launcher enables Kirigami mobile mode, the Breeze theme and QT_IM_MODULE=compose
+only for Photos. The virtual search/entry keyboard still remains to be tested:
+this choice avoids undesirable Wayland activation and does not fix the keyboard
+of other applications. With the lmi GPU runtime present, it uses Zink/RHI,
+tested at about 67 MB of scope memory. Without this runtime, it falls back to
+software Qt Quick rendering, whose navigation icons remain imperfect.
 
-## Miniatures : diagnostic et contournement
+## Thumbnails: diagnosis and workaround
 
-Koko utilise les aperçus KIO. Sur ce kernel, shmget échoue avec ENOSYS. Dans
-KIO 6.13.0, la lecture de l'en-tête dimensions/format du flux n'a lieu que
-si la mémoire partagée est disponible. Le producteur kio-extras 25.04.3 écrit
-cet en-tête également en mode sans mémoire partagée : les sources révèlent
-une incompatibilité de ce chemin de repli. Une trace a aussi révélé un arrêt
-du worker hors écran sur « Could not initialize GLX » ; QT_QPA_OFFSCREEN_NO_GLX=1
-supprime ce besoin pour les workers de Photos.
+Koko uses KIO previews. On this kernel, shmget fails with ENOSYS. In
+KIO 6.13.0, reading the stream's dimensions/format header only takes place
+if shared memory is available. The kio-extras producer 25.04.3 writes
+this header as well in shared-memory-less mode: the sources reveal
+an incompatibility in this fallback path. A trace also revealed an off-screen worker crash
+with « Could not initialize GLX »; QT_QPA_OFFSCREEN_NO_GLX=1
+removes this need for Photos' workers.
 
-Le helper lmi-photos-thumbnails prépare des PNG de 256 pixels dans le cache
-standard utilisateur, avec URI, date et taille de l'image originale. KIO lit
-ces aperçus : affichage confirmé par capture. Le générateur gdk-pixbuf est
-limité en mémoire, et le lot à trois secondes/256 entrées examinées par
-lancement. Les images originales ne sont pas modifiées. Les aperçus valides
-sont réutilisés ; les fichiers non pris en charge sont ignorés sans bloquer
-le lancement. Le répertoire Images défini par XDG et les chemins passés au
-lanceur sont concernés. Une grande galerie ou des images ajoutées pendant
-la session peuvent nécessiter une relance. Les vidéos ne sont pas couvertes
-par ce contournement.
+The lmi-photos-thumbnails helper prepares PNGs of 256 pixels in the standard user cache,
+with URI, date and size of the original image. KIO reads
+these previews: display confirmed by capture. The gdk-pixbuf generator is
+memory-limited, and the batch is three seconds/256 entries examined per
+launch. The original images are not modified. Valid previews
+are reused; unsupported files are ignored without blocking
+the launch. The XDG-defined Pictures directory and the paths passed to the
+launcher are concerned. A large gallery or images added during
+the session may require a restart. Videos are not covered
+by this workaround.
 
-Les dépendances Qt/QML, SQLite, SVG, Breeze, KIO et gdk-pixbuf sont explicites
-dans scripts/install.sh. Le lanceur local conserve les traductions du fichier
-desktop système. Les helpers et la surcharge utilisateur du téléphone sont
-des réparations userspace, pas la validation d'une nouvelle image.
+The Qt/QML, SQLite, SVG, Breeze, KIO and gdk-pixbuf dependencies are explicit
+in scripts/install.sh. The local launcher keeps the translations from the
+system desktop file. The helpers and the user override on the phone are
+userspace repairs, not the validation of a new image.
 
-## Limites ouvertes
+## Open limits
 
-Le bandeau de dossier « Images » placé au-dessus des onglets du bas, les
-libellés tronqués et certaines icônes restent à améliorer. Le zoom Koko est
-borné jusqu'à ×100, sans nouvelle limite spécifique au téléphone. Suppression,
-édition, recherche, grandes galeries et vidéos n'ont pas été validées. Photos
-est une visionneuse, pas une validation de la caméra.
+The « Pictures » folder banner placed above the bottom tabs, the
+truncated labels and certain icons still need improvement. Koko's zoom is
+capped at ×100, with no new phone-specific limit. Deletion,
+editing, search, large galleries and videos have not been validated. Photos
+is a viewer, not a validation of the camera.
 
-Sources : [KIO Debian 6.13.0-6](https://sources.debian.org/src/kf6-kio/6.13.0-6/src/gui/previewjob.cpp/),
+Sources: [KIO Debian 6.13.0-6](https://sources.debian.org/src/kf6-kio/6.13.0-6/src/gui/previewjob.cpp/),
 [kio-extras Debian 25.04.3](https://sources.debian.org/src/kio-extras/4%3A25.04.3-1/thumbnail/thumbnail.cpp/),
-[mode mobile Kirigami](https://develop.kde.org/hig/layout_and_nav/).
-Voir la [checklist](../../docs/validation/lmi-app-checklist-2026-10-03.md).
+[Kirigami mobile mode](https://develop.kde.org/hig/layout_and_nav/).
+See the [checklist](../../docs/validation/lmi-app-checklist-2026-10-03.md).

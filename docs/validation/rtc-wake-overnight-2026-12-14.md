@@ -1,37 +1,37 @@
-# Relevé nocturne et comparaison des réveils RTC
+# Nightly log and comparison of RTC wakes
 
-## Nuit du 13 au 14 décembre : relevé terminé
+## Night of 13 to 14 December: log completed
 
-Sur le noyau 7.3.7 utilisé lors de la campagne, le téléphone a été relevé sur batterie entre 20 h 32 min 54 s et 6 h 00 min 04 s, heure de Paris. La capacité affichée est passée de 77 à 55 %, et le MSOC brut de 196 à 141 sur 255 ; le miroir était cohérent aux deux bornes. Le statut indiquait `Discharging` aux deux bornes.
+On the 7.3.7 kernel used during the campaign, the phone was logged on battery between 20 h 32 min 54 s and 6 h 00 min 04 s, Paris time. The displayed capacity went from 77 to 55 %, and the raw MSOC from 196 to 141 over 255; the mirror was consistent at both ends. The status showed `Discharging` at both ends.
 
-En supposant une capacité utile de 2 617 mAh et une relation linéaire avec le MSOC, cela représente environ 564 mAh et 60 mA sur 9 h 27 min. Il s'agit d'une estimation fondée sur la jauge, pas d'une intégration du courant. Dix réveils RTC ont été relevés ; le dernier était prévu à 6 h. Le relevé s'est terminé normalement.
+Assuming a usable capacity of 2 617 mAh and a linear relationship with MSOC, this represents about 564 mAh and 60 mA over 9 h 27 min. This is an estimate based on the gauge, not a current integration. Ten RTC wakes were logged; the last one was scheduled for 6 h. The log ended normally.
 
-Après la fin du relevé, le téléphone a été rebranché vers 6 h 55 : il affichait 53 % et `Charging`. L'intervalle de 6 h à ce rebranchement n'est pas couvert par le relevé.
+After the end of the log, the phone was plugged back in at 6 h 55: it displayed 53 % and `Charging`. The interval from 6 h until this reconnection is not covered by the log.
 
-La moyenne est inférieure aux observations récentes d'environ 81–82 mA, mais les conditions et températures diffèrent : ce résultat ne démontre ni l'effet d'un correctif ni le coût des réveils RTC.
+The average is below recent observations by about 81–82 mA, but the conditions and temperatures differ: this result demonstrates neither the effect of a fix nor the cost of RTC wakes.
 
-## Comparaison A/B/A du 13 décembre : interrompue
+## A/B/A comparison of 13 December: interrupted
 
-L'essai prévu devait comparer une phase avec un réveil à une phase avec des réveils toutes les cinq minutes, puis répéter le témoin. Il a commencé à 17 h 08 à 85 %. Le premier réveil RTC a eu lieu vers 18 h 08, avec un MSOC de 218 à 207, soit environ 113 mAh en une heure selon la même hypothèse de capacité.
+The planned trial was to compare a phase with one wake against a phase with wakes every five minutes, then repeat the control. It began at 17 h 08 until 85 %. The first RTC wake took place around 18 h 08, with an MSOC of 218 to 207, i.e. about 113 mAh in one hour according to the same capacity assumption.
 
-Le script s'est arrêté après ce réveil : la commande destinée à maintenir une fenêtre de reprise de dix secondes a échoué. Les phases B et A2 n'ont pas eu lieu et aucun coût par réveil ne peut être calculé. Le panneau était indiqué allumé au départ ; son état pendant la suspension n'est pas établi par cette seule observation. Une nouvelle tentative avec diagnostic de l'erreur est à valider avant toute conclusion.
+The script stopped after this wake: the command intended to hold a ten-second resume window failed. Phases B and A2 did not take place and no per-wake cost can be calculated. The panel was reported as on at the start; its state during the suspension is not established by this single observation. A new attempt with diagnosis of the error must be validated before any conclusion.
 
-## Comparaison A/B/A du 14 décembre : terminée, résultat non discriminant
+## A/B/A comparison of 14 December: completed, non-discriminating result
 
-Trois phases d'environ une heure, avec respectivement 1, 12 et 1 réveils, ont donné les deltas de MSOC brut 155 → 148, 148 → 142 et 142 → 135. Avec l'hypothèse de 2 617 mAh, cela correspond à environ 72, 62 et 72 mAh par phase. L'écart entre B et les témoins est d'un seul pas de jauge, soit environ 10 mAh : aucun surcoût des réveils n'est discernable. B et A2 commencent sous la plage de comparaison prévue de 60–85 %. Le panneau était indiqué allumé au départ et lors des lectures après réveil ; ces lectures ne prouvent pas son état pendant la suspension. La commande d'inhibition avait échoué au premier essai car logind traitait encore la suspension ; une nouvelle tentative bornée a permis de poursuivre cette campagne.
+Three phases of about one hour, with respectively 1, 12 and 1 wakes, gave the raw MSOC deltas 155 → 148, 148 → 142 and 142 → 135. With the assumption of 2 617 mAh, this corresponds to about 72, 62 and 72 mAh per phase. The difference between B and the controls is a single gauge step, i.e. about 10 mAh: no extra cost from the wakes can be discerned. B and A2 begin below the planned comparison range of 60–85 %. The panel was reported as on at the start and at the readings after the wake; these readings do not prove its state during the suspension. The inhibition command had failed on the first attempt because logind was still handling the suspension; a bounded retry made it possible to continue this campaign.
 
-## Diagnostic de l'IRQ du 14 décembre : expérimental
+## IRQ diagnosis of 14 December: experimental
 
-Un noyau 7.3.7 expérimental active `CONFIG_PM_DEBUG` et `CONFIG_PM_SLEEP_DEBUG`, et expose `/sys/power/pm_wakeup_irq`. Il a été démarré temporairement ; son image et son menu ne sont pas validés pour flash. Le chargeur RTC habituel refuse cette empreinte de noyau ; le module RTC a été chargé avec un chargeur temporaire vérifiant l'identité du noyau, l'empreinte du module et l'heure.
+An experimental 7.3.7 kernel enables `CONFIG_PM_DEBUG` and `CONFIG_PM_SLEEP_DEBUG`, and exposes `/sys/power/pm_wakeup_irq`. It was booted temporarily; its image and menu are not validated for flashing. The usual RTC loader refuses this kernel fingerprint; the RTC module was loaded with a temporary loader that checks the kernel identity, the module fingerprint and the time.
 
-Entre 17 h 01 et 20 h 01, écran confirmé éteint au départ, six réveils RTC sur six ont rapporté l'IRQ 299, nommée `pm8xxx_rtc_alarm` dans `/proc/interrupts`. Le panneau était indiqué allumé après chacun des réveils. La batterie est passée de 73 à 64 % et le MSOC brut de 186 à 163, soit environ 236 mAh ou 79 mA en moyenne selon l'hypothèse de capacité ci-dessus. Ce n'est pas une mesure intégrée du courant.
+Between 17 h 01 and 20 h 01, screen confirmed off at the start, six RTC wakes out of six reported the IRQ 299, named `pm8xxx_rtc_alarm` in `/proc/interrupts`. The panel was reported as on after each of the wakes. The battery went from 73 to 64 % and the raw MSOC from 186 to 163, i.e. about 236 mAh or 79 mA on average according to the capacity assumption above. This is not an integrated measurement of the current.
 
-Une autre observation, après une veille interrompue au branchement USB, rapportait l'IRQ 134, nommée `cc-state-change`. Les numéros d'IRQ sont propres à ce démarrage et ne doivent pas être codés en dur. Une lecture sous l'utilisateur Mobian a confirmé l'accès à l'interface et à `/proc/interrupts` sans privilèges sur ce boot.
+Another observation, after a standby interrupted by USB connection, reported the IRQ 134, named `cc-state-change`. IRQ numbers are specific to this boot and must not be hard-coded. A reading under the Mobian user confirmed access to the interface and to `/proc/interrupts` without privileges on this boot.
 
-Limite importante : le noyau expose la première IRQ enregistrée, ce qui ne prouve pas l'absence d'une autre cause simultanée. Le réveil par Marche et les événements simultanés restent à qualifier. Il n'y a pas de correctif écran validé et il serait prématuré de supprimer son allumage en se fondant uniquement sur cette valeur.
+Important limitation: the kernel exposes the first IRQ recorded, which does not prove the absence of another simultaneous cause. Wake by Power button and simultaneous events remain to be characterised. There is no validated screen fix and it would be premature to remove its turning on based solely on this value.
 
-## Observation du signal de reprise, 15 décembre
+## Observation of the resume signal, 15 December
 
-Une observation passive, sans changement de la politique d'écran, a capturé une suspension RTC avec le panneau éteint au départ. Au signal `PrepareForSleep(false)`, l'observateur a lu l'IRQ 299 et le panneau était encore indiqué éteint ; le premier état `On` a été lu environ 53 ms après cet échantillon. Une IRQ tactile supplémentaire a été comptée, sans nouvel événement de contact ni appui Marche observé dans la fenêtre capturée. Ces données ne prouvent pas qu'aucun contact n'était déjà actif ni qu'aucune cause simultanée n'existait.
+A passive observation, without any change to the screen policy, captured an RTC suspension with the panel off at the start. At the `PrepareForSleep(false)` signal, the observer read the IRQ 299 and the panel was still reported as off; the first `On` state was read about 53 ms after this sample. One additional touch IRQ was counted, with no new contact event or Power press observed in the captured window. These data do not prove that no contact was already active or that no simultaneous cause existed.
 
-Un moniteur du bus de session a aussi capturé le signal Phosh `WakeUpScreen`. Son horodatage utilise une autre horloge que l'observateur du panneau : la capture ne démontre pas à elle seule l'ordre exact ni une causalité. Phosh et le démon GSD possèdent tous deux des chemins de réactivation de l'affichage ; aucun filtre n'a été activé. Les observateurs temporaires ont été arrêtés.
+A session bus monitor also captured the Phosh signal `WakeUpScreen`. Its timestamp uses a different clock than the panel observer: the capture alone does not demonstrate the exact order or a causality. Both Phosh and the GSD daemon have paths for reactivating the display; no filter was enabled. The temporary observers were stopped.

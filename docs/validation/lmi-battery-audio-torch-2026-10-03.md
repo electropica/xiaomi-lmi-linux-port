@@ -252,20 +252,20 @@ CPU-idle opt-in active. Long-run results are pending; this must not be reported
 as completed autonomy validation.
 
 
-## Règle de comparaison batterie — Wi-Fi et essais d'interface
+## Battery comparison rule — Wi-Fi and interface tests
 
-L'opérateur précise que les références batterie actuelles ont été prises
-sans connexion Wi-Fi, avec la radio désactivée pour certains essais.
-Ne pas mélanger une future mesure avec Wi-Fi connecté à ces références.
-Consigner séparément : radio activée/désactivée, association Wi-Fi effective,
-écran, USB, musique/lampe et correctif CPU. « Non associé » n'est pas
-équivalent à « radio désactivée ». Les comparaisons historiques détaillées
-conservent leurs états Wi-Fi respectifs ; aucune n'est requalifiée ici.
+The operator specifies that the current battery references were taken
+without a Wi-Fi connection, with the radio disabled for some tests.
+Do not mix a future measurement with Wi-Fi connected into these references.
+Record separately: radio enabled/disabled, effective Wi-Fi association,
+screen, USB, music/lamp and CPU patch. "Not associated" is not
+equivalent to "radio disabled". The detailed historical comparisons
+keep their respective Wi-Fi states; none is reclassified here.
 
-Pour les tests d'applications, un inhibiteur temporaire idle+suspend lié à
-USB online a été lancé, limité à deux heures et libéré lorsque l'USB passe
-hors ligne. Il ne change pas les préférences persistantes. Arrêter ce service
-avant une nouvelle mesure batterie : l'écran forcé et le collecteur de
-surveillance USB font partie des conditions d'essai à maîtriser. L'activation
-branchée a été vérifiée ; le débranchement de cette inhibition n'a pas été
-testé physiquement dans ce lot. Aucun nouveau test batterie n'a été effectué.
+For application tests, a temporary idle+suspend inhibitor tied to
+USB online was launched, limited to two hours and released when USB goes
+offline. It does not change persistent preferences. Stop this service
+before a new battery measurement: the forced screen and the USB monitoring
+collector are part of the test conditions to be controlled. Activation
+while plugged in was verified; unplugging this inhibition has not been
+physically tested in this batch. No new battery test was performed.

@@ -1,37 +1,37 @@
-# Guide du dépôt
+# Deposit guide
 
-Ce guide aide à trouver une information sans lire tout l’historique. Pour une vue rapide des fonctions du téléphone, commencez par [l’accueil](../README.md).
+This guide helps you find information without reading the entire history. For a quick overview of the phone's features, start with [the home page](../README.md).
 
-## Je veux savoir…
+## I want to know…
 
-| Question | Où regarder |
+| Question | Where to look |
 |---|---|
-| Que fait le téléphone aujourd’hui ? | [Accueil](../README.md), puis [état Linux 7.4](kernels/linux-7.4/README.md). |
-| Quels travaux concernent chaque noyau ? | [Index par noyau](kernels/README.md). |
-| Que reste-t-il à valider sur le téléphone actuel ? | [Checklist Linux 7.4](kernels/linux-7.4/CHECKLIST.md). |
-| Quels essais batterie ont été faits auparavant ? | [Checklist batterie historique](status/BATTERIE-CHECKLIST-2026-12-03.md). |
-| Où en est la caméra avant ? | [Essai du capteur et du moteur](validation/lmi-front-camera-motor-image-2026-12-06.md). |
-| Puis-je reconstruire et installer l’image ? | [État du port 7.4](status/LINUX-7.4-PORT.md). La chaîne complète n’est pas encore confirmée reproductible. |
-| Comment sont organisés les fichiers ? | [Architecture technique](architecture/ARCHITECTURE.md). |
+| What is the phone doing today? | [Home](../README.md), then [Linux 7.4 status](kernels/linux-7.4/README.md). |
+| Which work concerns each kernel? | [Index by kernel](kernels/README.md). |
+| What remains to be validated on the current phone? | [Linux 7.4 checklist](kernels/linux-7.4/CHECKLIST.md). |
+| Which battery tests were done previously? | [Historical battery checklist](status/BATTERIE-CHECKLIST-2026-12-03.md). |
+| How far along is the front camera? | [Sensor and motor test](validation/lmi-front-camera-motor-image-2026-12-06.md). |
+| Can I rebuild and install the image? | [7.4 port status](status/LINUX-7.4-PORT.md). The full chain has not yet been confirmed as reproducible. |
+| How are the files organized? | [Technical architecture](architecture/ARCHITECTURE.md). |
 
-## Comment lire les résultats
+## How to read the results
 
-- **Observé** : un fonctionnement ou un événement a été constaté dans les conditions indiquées.
-- **Estimé** : une valeur est calculée à partir d’une jauge ou d’un modèle ; ce n’est pas forcément une mesure électrique indépendante.
-- **Candidat** ou **expérimental** : travail préparé ou testé partiellement, sans garantie d’installation ni de fonctionnement général.
-- **Historique** : résultat conservé pour comprendre les essais précédents. Un test sous Linux 7.3, 7.2 ou 4.19 ne valide pas Linux 7.4.
+- **Observed**: a behavior or an event was noted under the stated conditions.
+- **Estimated**: a value is calculated from a gauge or a model; it is not necessarily an independent electrical measurement.
+- **Candidate** or **experimental**: work that is prepared or partially tested, with no guarantee of installation or general operation.
+- **Historical**: result kept in order to understand previous tests. A test under Linux 7.3, 7.2 or 4.19 does not validate Linux 7.4.
 
-Une réussite sous une image temporaire ne prouve pas qu’elle est installée définitivement. De même, un échec ancien ne prouve pas que le problème persiste sur le noyau actuel.
+A success under a temporary image does not prove that it is permanently installed. Likewise, an old failure does not prove that the problem persists on the current kernel.
 
-## Les dossiers principaux
+## The main folders
 
-| Dossier | Contenu |
+| Folder | Contents |
 |---|---|
-| [`docs/status/`](status/) | États et bilans ; certains fichiers détaillés contiennent aussi des jalons historiques. |
-| [`docs/validation/`](validation/) | Comptes rendus d’essais datés, avec leurs conditions et limites. |
-| [`kernel/`](../kernel/) | Correctifs, configurations et diagnostics du noyau. |
-| [`userspace/`](../userspace/README.md) | Interface, applications, caméra, audio, réseau et gestion d’énergie. |
-| [`build/`](../build/README.md) | Recettes et notes de construction ou de démarrage ; vérifier le noyau visé avant utilisation. |
-| [`historical/`](../historical/) | Travaux anciens conservés pour référence. |
+| [`docs/status/`](status/) | Statuses and summaries; some detailed files also contain historical milestones. |
+| [`docs/validation/`](validation/) | Dated test reports, with their conditions and limits. |
+| [`kernel/`](../kernel/) | Kernel patches, configurations and diagnostics. |
+| [`userspace/`](../userspace/README.md) | Interface, applications, camera, audio, network and power management. |
+| [`build/`](../build/README.md) | Build recipes and boot notes; check the target kernel before use. |
+| [`historical/`](../historical/) | Older work kept for reference. |
 
-Les journaux, recettes et validations détaillées décrivent souvent un moment précis du projet. En cas de contradiction, vérifiez la date, le noyau et l’image concernés, puis revenez à l’accueil et à la checklist.
+The logs, recipes and detailed validations often describe a specific moment in the project. In case of contradiction, check the date, the kernel and the image concerned, then go back to the home page and the checklist.

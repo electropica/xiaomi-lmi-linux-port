@@ -1,12 +1,12 @@
-# Snapshot : sélection avant et cadence vidéo — candidats expérimentaux
+# Snapshot: pre-selection and video cadence — experimental candidates
 
 **Later result:** the `videorate` candidate aborted during a real 720p recording because a buffer duration was invalid. It was removed from the installed application; do not treat the synthetic pass as qualification. See the [H.264 candidate](../snapshot-iris-candidate/README.md).
 
-Ces patchs sont conservés pour revue, pas comme recette d’installation autonome. Ils concernent la candidate Snapshot 48 utilisée sur le POCO F2 Pro sous Mobian.
+These patches are kept for review, not as a recipe for a standalone installation. They concern the Snapshot candidate 48 used on the POCO F2 Pro under Mobian.
 
-- `selection-avant-candidat.patch` ajoute la coordination de la sélection avant et de la visibilité avec un superviseur externe. Le patch seul ne fournit pas ce superviseur ni les protections matérielles ; ne pas l’utiliser pour commander le mécanisme sans intégration complète.
-- `limite-cadence-video-candidate.patch` ajoute une limite de 30 images/s sur la branche d’enregistrement, sans modifier volontairement l’aperçu ou la photo. Un test synthétique de `videorate` et le build de l’application ont réussi. L’effet réel sur les vidéos du téléphone reste à vérifier ; le patch ne prétend pas résoudre les couleurs.
+- `selection-avant-candidat.patch` adds coordination of the pre-selection and of visibility with an external supervisor. The patch alone does not provide this supervisor nor the hardware protections; do not use it to drive the mechanism without full integration.
+- `limite-cadence-video-candidate.patch` adds a limit of 30 images/s on the recording branch, without deliberately altering the preview or the photo. A synthetic test of `videorate` and the build of the application succeeded. The actual effect on the phone's videos still has to be verified; the patch does not claim to fix the colours.
 
-L’ordre de préparation observé est : sources de la candidate Snapshot indiquée dans [le dossier précédent](../snapshot-lmi-20261222/), patch `rendu-sans-offload-candidate.patch`, patch de sélection, puis patch de cadence. Les dépendances exactes et l’intégration durable ne sont pas encore publiées comme recette complète ; une application à blanc ne remplace ni les tests ni la vérification des versions.
+The observed preparation order is: sources of the indicated Snapshot candidate given in [the previous folder](../snapshot-lmi-20261222/), `rendu-sans-offload-candidate.patch` patch, selection patch, then cadence patch. The exact dependencies and the durable integration have not yet been published as a complete recipe; a dry-run application replaces neither the tests nor the version verification.
 
-Pour l’état actuel et les limites des essais matériels, voir la [checklist caméra](../../../docs/status/CAMERA-CHECKLIST.md).
+For the current state and the limits of the hardware trials, see the [camera checklist](../../../docs/status/CAMERA-CHECKLIST.md).

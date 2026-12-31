@@ -1,6 +1,6 @@
-# État du téléphone : archives
+# Phone status: archive
 
-**Cette page rassemble surtout des observations anciennes.** Le téléphone est passé à Linux 7.3.7 ; voir [l’accueil](../../README.md), [l’état 7.3](LINUX-7.3-HANDSET.md) et la [checklist batterie](BATTERIE-CHECKLIST-2026-12-03.md) avant d’interpréter les résultats ci-dessous.
+**This page mostly records earlier observations.** See the [home page](../../README.md), [Linux 7.4 status](LINUX-7.4-PORT.md) and the [historical battery checklist](BATTERIE-CHECKLIST-2026-12-03.md) before interpreting the results below.
 
 ## RTC wake observation — 24 November 2026
 

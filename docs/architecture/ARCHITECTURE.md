@@ -1,6 +1,6 @@
 # Repository architecture
 
-> **Pour commencer :** le [guide du dépôt](../GUIDE.md) explique en français où trouver les informations. Les détails d’architecture et noms de builds ci-dessous incluent des étapes historiques ; ils ne constituent pas une recette vérifiée pour le noyau 7.3 actuel.
+> **To get started:** the [repository guide](../GUIDE.md) explains in French where to find the information. The architecture details and build names below include historical steps; they are not a verified recipe for the current 7.3 kernel.
 
 This is the unified source and evidence repository for Xiaomi Redmi K30 Pro /
 POCO F2 Pro (`lmi`, Qualcomm SM8250). The tree separates kernel-side work,

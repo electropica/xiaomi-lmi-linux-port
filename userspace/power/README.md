@@ -1,10 +1,10 @@
 # UPower battery status opt-in for the validated lmi kernel
 
-## Repères pour le téléphone actuel
+## Context for the current phone
 
-La [checklist batterie](../../docs/status/BATTERIE-CHECKLIST-2026-12-03.md) regroupe les résultats récents, les anciens essais et les pistes restantes. Les applications et relevés ont leur propre [page de navigation](../README.md).
+The [historical battery checklist](../../docs/status/BATTERIE-CHECKLIST-2026-12-03.md) gathers earlier results, tests and leads. The [Linux 7.4 checklist](../../docs/kernels/linux-7.4/CHECKLIST.md) covers the current device. Applications and recordings have their own [navigation page](../README.md).
 
-Les sections suivantes sont des comptes rendus historiques, liés à leurs noyaux et configurations respectifs. Elles ne valident pas automatiquement Linux 7.3 ni la présence actuelle de tous les services mentionnés.
+The following sections are historical reports tied to their respective kernels and configurations. They do not automatically validate Linux 7.4 or establish that every service mentioned is currently present.
 
 ## October 20: corrected overnight accounting and SRAM access review
 

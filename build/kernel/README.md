@@ -1,6 +1,6 @@
 # Kernel build boundary
 
-> **Noyau actuel :** le téléphone de test est passé à Linux 7.3.7. Les informations D-repro / 4.19 ci-dessous sont historiques ; elles ne sont pas une recette vérifiée pour reconstruire le noyau actuel. Voir [l’état du port 7.3](../../docs/status/LINUX-7.3-PORT.md).
+> **Current kernel:** the test phone has moved to Linux 7.3.7. The D-repro / 4.19 information below is historical; it is not a verified recipe for rebuilding the current kernel. See [the state of the 7.3 port](../../docs/status/LINUX-7.3-PORT.md).
 
 This directory is reserved for a future portable kernel/boot build entry
 point. The repository currently tracks selected downstream configuration and

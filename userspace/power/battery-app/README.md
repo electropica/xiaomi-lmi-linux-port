@@ -2,7 +2,7 @@
 
 Small GTK4/libadwaita application for the Mobian lmi handset. It displays
 readable power-supply attributes, stores user-started sessions, plots sampled
-battery percentages and exports CSV files. The French launcher is **Batterie
+battery percentages and exports CSV files. The launcher is named **Batterie
 lmi**. GTK4, libadwaita, Python GI and an SVG GdkPixbuf loader are required;
 the application does not download packages.
 

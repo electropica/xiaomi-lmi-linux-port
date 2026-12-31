@@ -1,9 +1,9 @@
-# Gestion d'arrière-plan : logique et simulations
+# Background management: logic and simulations
 
-Ces modules expérimentaux contiennent la logique de suivi de visibilité, de transport et de journalisation utilisée dans une candidate de superviseur. Ils sont publiés pour examen et tests simulés ; **le lanceur réel, son backend matériel et les réglages propres au téléphone ne sont pas inclus**. Ce dossier ne permet donc pas de piloter le moteur ni d'installer la caméra.
+These experimental modules contain the visibility-tracking, transport and logging logic used in a candidate supervisor. They are published for review and simulated testing; **the actual launcher, its hardware backend and the phone-specific settings are not included**. This folder therefore does not make it possible to drive the engine or install the camera.
 
 ```sh
 python3 -m unittest discover -s . -p 'test_*.py'
 ```
 
-Les 28 tests passent hors appareil. Un cycle de rentrée en arrière-plan puis de sortie au retour a été observé sur une candidate ; cela ne démontre ni l'absence de course ni la sûreté en cas de panne, de blocage ou de perte d'alimentation. Voir la [checklist caméra](../../../docs/status/CAMERA-CHECKLIST.md).
+The 28 tests run off-device. A cycle of returning to the background and then resuming on return was observed on one candidate; this demonstrates neither the absence of race conditions nor safety in the event of a failure, hang-up or power loss. See the [camera checklist](../../../docs/status/CAMERA-CHECKLIST.md).

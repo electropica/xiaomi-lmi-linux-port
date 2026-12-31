@@ -1,12 +1,12 @@
-# Menu de démarrage : index et archives
+# Boot menu: index and archives
 
-Le téléphone de test démarre aujourd’hui avec un menu Linux 7.3. Les informations ci-dessous documentent surtout des variantes et essais antérieurs ; ne les interprétez pas comme l’identité vérifiée du menu actuel.
+The information below mostly documents earlier menu variants and tests; do not treat it as the verified identity of the current menu. See the [Linux 7.4 status](../../docs/status/LINUX-7.4-PORT.md).
 
-- [État du téléphone sous Linux 7.3](../../docs/status/LINUX-7.3-HANDSET.md).
-- [Historique du menu permanent](permanent/README.md).
-- [Guide de construction et limites](../README.md).
+- [Linux 7.3 phone status](../../docs/status/LINUX-7.3-HANDSET.md).
+- [Permanent menu history](permanent/README.md).
+- [Build guide and limitations](../README.md).
 
-Le menu installé, les images temporaires et les recettes historiques sont des éléments différents. La provenance complète du menu actuel reste à vérifier avant de proposer une reproduction ou une installation.
+The installed menu, temporary images and historical recipes are different artifacts. The complete provenance of the current menu still needs verification before proposing reproduction or installation.
 
 ## October23 direct Mobian correction
 

@@ -1,6 +1,6 @@
 # Mobian M1 Phosh image
 
-> **Contexte :** ce document conserve l’histoire des interfaces et de la recette M1. Les indications « current » et les résultats des anciennes versions doivent être replacés dans leur date et leur build. Pour l’état général, voir [l’accueil](../../README.md) et le [guide](../../docs/GUIDE.md).
+> **Context:** this document records the history of interface work and the M1 recipe. References to “current” and results for older versions must be read in the context of their date and build. For the overall status, see the [home page](../../README.md) and [guide](../../docs/GUIDE.md).
 
 Home drag/drop now works with Phoc lmishelldnd1. The
 [homedrag3 follow-up](home-drag-candidate/README.md) prepares shortcut removal,

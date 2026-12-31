@@ -1,6 +1,6 @@
 # lmi application integration
 
-> **Pour s’orienter :** cette page conserve des correctifs et observations liés à plusieurs versions du système. Une mention « enabled » ou « validated » ci-dessous ne garantit pas sa présence ou son fonctionnement sur le build 7.3 actuel. Voir [l’accueil du projet](../../README.md) et le [guide](../../docs/GUIDE.md).
+> **Context:** this page records fixes and observations from several system versions. A feature marked “enabled” or “validated” below is not necessarily present or working on the current 7.4 build. See the [project home](../../README.md) and [guide](../../docs/GUIDE.md).
 
 Application fixes are maintained on the `developpement` branch. Most changes
 are launch wrappers, dependencies or session preferences; they are not forks

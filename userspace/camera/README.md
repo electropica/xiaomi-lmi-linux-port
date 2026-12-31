@@ -1,21 +1,21 @@
-# Caméras : état et historique
+# Cameras: status and history
 
 **Latest experimental status:** a hardware H.264/AAC Snapshot candidate has been built and installed, but has not yet been tested with a real camera. The earlier `videorate` candidate was removed after a 720p recording crash. See [the Iris candidate and limits](snapshot-iris-candidate/README.md).
 
 The rear camera has produced images, although black previews and distorted photographs have occurred. The front camera has shown a recognizable image and the pop-up has completed supervised cycles. The installed experimental candidate includes front-preview orientation work; image quality, video smoothness and reliable automatic movement still require validation.
 
-- [Checklist caméras et derniers essais](../../docs/status/CAMERA-CHECKLIST.md).
-- [Éléments locaux encore à intégrer au dépôt](../../docs/status/PUBLICATION-AUDIT.md).
-- [Source et patchs de la candidate Snapshot 48](snapshot-lmi-20261222/README.md).
-- [Source et patch de la candidate libcamera](libcamera-stop-candidate/README.md).
-- [Logique et simulations de visibilité de la caméra avant](front-visibility-simulation/README.md).
-- [Lanceur supervisé avant : référence expérimentale](front-supervisor-reference/README.md).
+- [Camera checklist and past tests](../../docs/status/CAMERA-CHECKLIST.md).
+- [Local items pending publication](../../docs/status/PUBLICATION-AUDIT.md).
+- [Snapshot 48 candidate source and patches](snapshot-lmi-20261222/README.md).
+- [libcamera candidate source and patch](libcamera-stop-candidate/README.md).
+- [Front-camera visibility logic and simulations](front-visibility-simulation/README.md).
+- [Supervised front-camera launcher: experimental reference](front-supervisor-reference/README.md).
 
-- [Essai du capteur avant et du mécanisme](../../docs/validation/lmi-front-camera-motor-image-2026-12-06.md).
-- [Correctifs expérimentaux de l’application](snapshot-quality-candidate/README.md).
-- [État du téléphone sous Linux 7.3](../../docs/status/LINUX-7.3-HANDSET.md).
+- [Front sensor and mechanism test](../../docs/validation/lmi-front-camera-motor-image-2026-12-06.md).
+- [Experimental application fixes](snapshot-quality-candidate/README.md).
+- [Linux 7.3 phone status](../../docs/status/LINUX-7.3-HANDSET.md).
 
-Les sections datées ci-dessous sont des comptes rendus historiques. Leurs expressions « current kernel » désignent le noyau utilisé à la date de chaque essai, pas nécessairement celui du téléphone aujourd’hui.
+The dated sections below are historical reports. References to the “current kernel” mean the kernel used when each test was performed, not necessarily the phone's present kernel. For current observations, see [Linux 7.4](../../docs/kernels/linux-7.4/README.md).
 
 ## Camera launcher in V4L2 mode — 2026-10-28
 

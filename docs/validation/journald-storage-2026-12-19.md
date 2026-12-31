@@ -1,17 +1,17 @@
-# Journal persistant et écritures : observations du 19 décembre 2026
+# Persistent journal and writes: observations from 19 December 2026
 
-Sur le POCO F2 Pro sous Mobian 7.3.7, trois fenêtres de 30 minutes ont relevé les secteurs écrits sur `sda` (secteur comptable : 512 octets). Ce sont des écritures au niveau bloc, pas une mesure de consommation électrique ni des écritures internes à la mémoire flash.
+On the POCO F2 Pro under Mobian 7.3.7, three windows of 30 minutes recorded the sectors written on `sda` (accounting sector: 512 bytes). These are block-level writes, not a measurement of power consumption nor writes internal to the flash memory.
 
-| Fenêtre | Journal | Écritures `sda` | `write_bytes` journald |
+| Window | Journal | `sda` Writes | journald `write_bytes` |
 | --- | --- | ---: | ---: |
-| A1 | persistant | 254,18 Mio | 278,82 Mio |
-| B | temporairement en RAM | 4,38 Mio | 0 Mio |
-| A2 | persistant | 174,00 Mio | 169,42 Mio |
+| A1 | persistent | 254,18 Mio | 278,82 Mio |
+| B | temporarily in RAM | 4,38 Mio | 0 Mio |
+| A2 | persistent | 174,00 Mio | 169,42 Mio |
 
-Les compteurs processus et bloc décrivent des couches différentes : ils ne s'additionnent pas. A2 comprend six cycles et environ 1 min 38 s éveillé ; le temps éveillé d'A1 et B n'a pas été enregistré. Le redémarrage de journald, son âge et les variations d'activité limitent la comparaison. Le résultat désigne le chemin du journal persistant comme piste, sans établir le gain sur la batterie ni le mécanisme précis.
+The process counters and the block counters describe different layers: they do not add up. A2 comprises six cycles and about 1 min 38 s awake; the awake time of A1 and B was not recorded. The journald restart, its age and the variations in activity limit the comparison. The result designates the path of the persistent journal as a lead, without establishing the gain on the battery or the precise mechanism.
 
-Sur une autre fenêtre persistante, les mêmes fichiers journal étaient présents aux captures, sans changement visible de taille ou d'allocation ; leur date de modification a changé. Des rotations entre les captures restent possibles. Une trace expérimentale, interrompue après le premier cycle, a enregistré sur le système de fichiers ext4 des opérations `ext4_writepages_result` pour les inodes des journaux système et utilisateur : respectivement 7 168 et 1 024 pages indiquées écrites, sans perte signalée dans cette courte trace. Ces événements ne prouvent pas le nombre d'octets physiquement écrits sur `sda` ni leur coût énergétique. La trace privée a été retirée.
+On another persistent window, the same journal files were present at the snapshots, with no visible change in size or allocation; their modification date changed. Rotations between the snapshots remain possible. An experimental trace, interrupted after the first cycle, recorded `ext4_writepages_result` operations on the ext4 file system for the inodes of the system and user journals: respectively 7 168 and 1 024 indicated pages written, with no loss reported in this short trace. These events do not prove the number of bytes physically written on `sda` nor their energy cost. The private trace has been removed.
 
-Un essai suivant a été abandonné avant sa première veille : une condition d'inactivité n'a pas été satisfaite dans le délai. Le lanceur a ensuite été adapté pour journaliser les conditions et attendre davantage ; cette adaptation n'est pas encore validée matériellement.
+A following trial was abandoned before its first sleep: an inactivity condition was not met within the allotted time. The launcher was then adapted to log the conditions and wait longer; this adaptation has not yet been validated on hardware.
 
-Ne pas dégrader les journaux ou changer durablement leur stockage sur la base de ces observations. La prochaine étape est de valider la trace bornée et d'identifier le mécanisme avant de choisir une réduction réversible. L'alarme RTC et le seuil de batterie ne protègent pas d'un blocage complet en veille.
+Do not degrade the journals or permanently change their storage on the basis of these observations. The next step is to validate the bounded trace and identify the mechanism before choosing a reversible reduction. The RTC alarm and the battery threshold do not protect against a complete hang during sleep.
