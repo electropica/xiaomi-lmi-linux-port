@@ -1,5 +1,7 @@
 # Caméras : état connu et essais restants
 
+> **Historique principalement Linux 7.3.7** : les résultats ci-dessous ne valident pas les caméras sous 7.4. Voir [les observations 7.4](../kernels/linux-7.4/README.md).
+
 **Latest update:** the camera-compatible boot menu is installed persistently. A Snapshot candidate requesting hardware H.264/AAC was built and installed; its real-camera recording path remains untested. Rear preview reopened and recorded with the black-level candidate, but long-term reliability and the cause of the earlier black image remain unproven. See [the Iris candidate](../../userspace/camera/snapshot-iris-candidate/README.md).
 
 ## Situation actuelle : candidate installée pour essai

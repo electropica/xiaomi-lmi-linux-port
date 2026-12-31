@@ -1,5 +1,7 @@
 # Téléphone au quotidien : ce qu’il reste à valider
 
+> **Historique Linux 7.3.7** : les cases et résultats ci-dessous ne valident pas Linux 7.4. Pour l’état actuel, voir [Linux 7.4](../kernels/linux-7.4/README.md).
+
 Cette liste concerne le téléphone de test sous Linux 7.3.7. Un fonctionnement observé une fois n’est pas une validation durable ; une case cochée signifie qu’un essai précis est documenté, pas que la fonction est entièrement fiabilisée. Les essais sous les anciens noyaux restent historiques.
 
 **Légende :** « non » dans la colonne build signifie que l’essai peut être tenté avec les interfaces existantes ; une correction peut ensuite nécessiter un build. Un résultat manquant reste inconnu.

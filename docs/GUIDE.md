@@ -6,10 +6,11 @@ Ce guide aide à trouver une information sans lire tout l’historique. Pour une
 
 | Question | Où regarder |
 |---|---|
-| Que fait le téléphone aujourd’hui ? | [Accueil](../README.md), puis [état Linux 7.3](status/LINUX-7.3-HANDSET.md) pour les observations détaillées. |
+| Que fait le téléphone aujourd’hui ? | [Accueil](../README.md), puis [état Linux 7.4](kernels/linux-7.4/README.md). |
+| Quels travaux concernent chaque noyau ? | [Index par noyau](kernels/README.md). |
 | Quels essais batterie ont été faits ? | [Checklist batterie](status/BATTERIE-CHECKLIST-2026-12-03.md) : résultats récents en premier, ancien historique plus bas. |
 | Où en est la caméra avant ? | [Essai du capteur et du moteur](validation/lmi-front-camera-motor-image-2026-12-06.md). |
-| Puis-je reconstruire et installer l’image ? | [État du port 7.3](status/LINUX-7.3-PORT.md). La chaîne complète n’est pas encore confirmée reproductible. |
+| Puis-je reconstruire et installer l’image ? | [État du port 7.4](status/LINUX-7.4-PORT.md). La chaîne complète n’est pas encore confirmée reproductible. |
 | Comment sont organisés les fichiers ? | [Architecture technique](architecture/ARCHITECTURE.md). |
 
 ## Comment lire les résultats
@@ -17,7 +18,7 @@ Ce guide aide à trouver une information sans lire tout l’historique. Pour une
 - **Observé** : un fonctionnement ou un événement a été constaté dans les conditions indiquées.
 - **Estimé** : une valeur est calculée à partir d’une jauge ou d’un modèle ; ce n’est pas forcément une mesure électrique indépendante.
 - **Candidat** ou **expérimental** : travail préparé ou testé partiellement, sans garantie d’installation ni de fonctionnement général.
-- **Historique** : résultat conservé pour comprendre les essais précédents. Un test sous Linux 7.2 ou 4.19 ne valide pas Linux 7.3.
+- **Historique** : résultat conservé pour comprendre les essais précédents. Un test sous Linux 7.3, 7.2 ou 4.19 ne valide pas Linux 7.4.
 
 Une réussite sous une image temporaire ne prouve pas qu’elle est installée définitivement. De même, un échec ancien ne prouve pas que le problème persiste sur le noyau actuel.
 

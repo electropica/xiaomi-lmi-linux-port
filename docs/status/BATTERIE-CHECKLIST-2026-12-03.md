@@ -1,5 +1,7 @@
 # Batterie : essais réalisés et prochaines pistes
 
+> **Historique jusqu’à Linux 7.3.7** : les résultats et priorités ci-dessous doivent être réévalués sous 7.4. Voir [l’état du noyau actuel](../kernels/linux-7.4/README.md).
+
 Mise à jour : 17 décembre 2026. Inventaire des archives accessibles, sans garantie que tous les essais historiques aient été retrouvés. Une case cochée signifie « essai réalisé », pas « problème résolu ». Les résultats sur appareil, les estimations et les hypothèses sont distingués.
 
 **Changement de noyau :** les essais réalisés avant 7.3 sont historiques et ne valident pas le noyau actuel. Leurs résultats restent utiles pour guider les vérifications, mais leur statut ne doit pas être interprété comme un test réussi sur 7.3.

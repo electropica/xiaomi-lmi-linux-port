@@ -4,15 +4,15 @@ Ce projet adapte **Mobian et l’interface Phosh** au POCO F2 Pro / Redmi K30 Pr
 
 ## Où en est le téléphone ?
 
-Ces observations regroupent plusieurs versions du noyau ; le [bilan 7.4](docs/status/LINUX-7.4-PORT.md) distingue les points revérifiés.
+Ces observations concernent le téléphone de test sous Linux 7.4 ; les détails et limites figurent dans le [bilan 7.4](docs/kernels/linux-7.4/README.md).
 
 | Fonction | État observé |
 |---|---|
 | Écran, tactile et Wi-Fi | Fonctionnent sur le téléphone de test. |
-| Son | La lecture et l’enchaînement de morceaux ont fonctionné ; la fiabilité reste à confirmer. |
-| Caméra arrière | Fonctionne, mais l’aperçu peut devenir noir et certaines images sont déformées. |
-| Caméra avant | Une image et un cycle du mécanisme ont fonctionné sous supervision. La commande automatique et la qualité d’image restent à finaliser. |
-| Batterie et veille | La veille et les réveils RTC fonctionnent lors des essais. La consommation observée a baissé depuis le passage à 7.3, mais la cause exacte reste à identifier. |
+| Son | Deux signaux ont été entendus après redémarrage ; les autres usages restent à vérifier. |
+| Caméra arrière | Un aperçu a été observé ; la stabilité reste à confirmer. |
+| Caméra avant | Un aperçu et la rentrée du module ont été observés ; la qualité vidéo et la fiabilité restent à confirmer. |
+| Batterie et veille | Le collecteur et l’application batterie fonctionnent ; le réveil RTC depuis la veille reste à confirmer. |
 | Réveil USB | À confirmer sur la configuration actuelle. |
 
 Ces observations ne garantissent pas que chaque fonction marche sur tous les builds. Le téléphone a aussi connu un blocage pendant une veille prolongée ; la protection batterie dépend des réveils RTC et ne peut pas agir si le système est bloqué.
@@ -22,12 +22,13 @@ Ces observations ne garantissent pas que chaque fonction marche sur tous les bui
 1. **Batterie :** comprendre la consommation restante à partir des relevés et des essais déjà réalisés.
 2. **Caméras :** fiabiliser l’aperçu arrière, la caméra avant et la rentrée du mécanisme, puis valider le choix de résolution vidéo.
 3. **Fiabilité :** corriger les blocages, vérifier le réveil USB et préserver un retour fonctionnel.
-4. **Build :** documenter les sources et correctifs réellement utilisés pour rendre le noyau 7.3 reproductible.
+4. **Build :** documenter les sources et correctifs réellement utilisés pour rendre le noyau 7.4 reproductible.
 
 ## Trouver une information
 
 | Je cherche… | Document |
 |---|---|
+| Les travaux classés par version du noyau | [Index des noyaux](docs/kernels/README.md) |
 | Les fonctions à valider pour utiliser le téléphone au quotidien | [Checklist d’usage quotidien](docs/status/USAGE-QUOTIDIEN-CHECKLIST.md) |
 | Les essais batterie, leurs résultats et les prochaines pistes | [Checklist batterie](docs/status/BATTERIE-CHECKLIST-2026-12-03.md) |
 | Les observations sur le téléphone avec Linux 7.3 | [État du téléphone en 7.3](docs/status/LINUX-7.3-HANDSET.md) |
