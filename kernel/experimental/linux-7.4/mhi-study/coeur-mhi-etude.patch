@@ -1,0 +1,144 @@
+--- a/drivers/bus/mhi/host/internal.h
++++ b/drivers/bus/mhi/host/internal.h
+@@ -7,7 +7,26 @@
+ #ifndef _MHI_INT_H
+ #define _MHI_INT_H
+ 
++#include <linux/string.h>
+ #include "../common.h"
++
++/* Only the opt-in, board-scoped PCI study profile uses this name. */
++static inline bool mhi_lmi_study_controller(const struct mhi_controller *cntrl)
++{
++	return cntrl->name && !strcmp(cntrl->name, "lmi-sdx55-study");
++}
++
++static inline bool mhi_lmi_study_sahara_channel(const struct mhi_controller *cntrl,
++						  enum mhi_ee_type ee, unsigned int chan)
++{
++	return mhi_lmi_study_controller(cntrl) && ee == MHI_EE_SBL &&
++	       (chan == 2 || chan == 3);
++}
++
++static inline bool mhi_lmi_study_discard_sbl(bool valid, enum mhi_ee_type observed)
++{
++	return !valid || observed != MHI_EE_SBL;
++}
+ 
+ extern const struct bus_type mhi_bus_type;
+ 
+@@ -331,6 +350,7 @@
+ 					struct mhi_controller *mhi_cntrl,
+ 					enum mhi_pm_state state);
+ const char *to_mhi_pm_state_str(u32 state);
++void mhi_lmi_queue_observed_sbl(struct mhi_controller *mhi_cntrl);
+ int mhi_queue_state_transition(struct mhi_controller *mhi_cntrl,
+ 			       enum dev_st_transition state);
+ void mhi_pm_st_worker(struct work_struct *work);
+--- a/drivers/bus/mhi/host/pm.c
++++ b/drivers/bus/mhi/host/pm.c
+@@ -772,6 +772,30 @@
+ 	return 0;
+ }
+ 
++/* Queue a possible missed SBL event; the worker rechecks hardware. */
++void mhi_lmi_queue_observed_sbl(struct mhi_controller *mhi_cntrl)
++{
++	bool observed = false;
++	int ret;
++
++	if (!mhi_lmi_study_controller(mhi_cntrl))
++		return;
++
++	read_lock_irq(&mhi_cntrl->pm_lock);
++	if (MHI_REG_ACCESS_VALID(mhi_cntrl->pm_state) &&
++	    !MHI_PM_IN_ERROR_STATE(mhi_cntrl->pm_state) &&
++	    mhi_cntrl->ee != MHI_EE_SBL &&
++	    mhi_get_exec_env(mhi_cntrl) == MHI_EE_SBL)
++		observed = true;
++	read_unlock_irq(&mhi_cntrl->pm_lock);
++
++	if (!observed)
++		return;
++	ret = mhi_queue_state_transition(mhi_cntrl, DEV_ST_TRANSITION_SBL);
++	if (ret)
++		dev_warn(mhi_cntrl->cntrl_dev, "study: failed to queue observed SBL: %d\n", ret);
++}
++
+ /* SYS_ERR worker */
+ void mhi_pm_sys_err_handler(struct mhi_controller *mhi_cntrl)
+ {
+@@ -814,6 +838,19 @@
+ 			break;
+ 		case DEV_ST_TRANSITION_SBL:
+ 			write_lock_irq(&mhi_cntrl->pm_lock);
++			/* Ignore stale study events, never changing Wi-Fi. */
++			if (mhi_lmi_study_controller(mhi_cntrl)) {
++				bool valid = MHI_REG_ACCESS_VALID(mhi_cntrl->pm_state) &&
++					     !MHI_PM_IN_ERROR_STATE(mhi_cntrl->pm_state);
++				enum mhi_ee_type observed = MHI_EE_MAX;
++
++				if (valid)
++					observed = mhi_get_exec_env(mhi_cntrl);
++				if (mhi_lmi_study_discard_sbl(valid, observed)) {
++					write_unlock_irq(&mhi_cntrl->pm_lock);
++					break;
++				}
++			}
+ 			mhi_cntrl->ee = MHI_EE_SBL;
+ 			write_unlock_irq(&mhi_cntrl->pm_lock);
+ 			/*
+@@ -838,7 +875,8 @@
+ 			mhi_uevent_notify(mhi_cntrl, mhi_cntrl->ee);
+ 			break;
+ 		case DEV_ST_TRANSITION_READY:
+-			mhi_ready_state_transition(mhi_cntrl);
++			if (!mhi_ready_state_transition(mhi_cntrl))
++				mhi_lmi_queue_observed_sbl(mhi_cntrl);
+ 			break;
+ 		case DEV_ST_TRANSITION_SYS_ERR:
+ 			mhi_pm_sys_error_transition(mhi_cntrl);
+@@ -1170,7 +1208,8 @@
+ 	write_unlock_irq(&mhi_cntrl->pm_lock);
+ 
+ 	/* Confirm that the device is in valid exec env */
+-	if (!MHI_POWER_UP_CAPABLE(current_ee)) {
++	if (!MHI_POWER_UP_CAPABLE(current_ee) &&
++	    !(mhi_lmi_study_controller(mhi_cntrl) && current_ee == MHI_EE_SBL)) {
+ 		dev_err(dev, "%s is not a valid EE for power on\n",
+ 			TO_MHI_EXEC_STR(current_ee));
+ 		ret = -EIO;
+--- a/drivers/bus/mhi/host/main.c
++++ b/drivers/bus/mhi/host/main.c
+@@ -1451,10 +1451,17 @@
+ 			goto error_init_chan;
+ 	}
+ 
+-	ret = mhi_update_channel_state(mhi_cntrl, mhi_chan,
+-				       MHI_CH_STATE_TYPE_START);
+-	if (ret)
+-		goto error_pm_state;
++	/* Unproven workaround, scoped to study modem SAHARA in SBL. */
++	if (mhi_lmi_study_sahara_channel(mhi_cntrl, mhi_cntrl->ee, mhi_chan->chan)) {
++		write_lock_irq(&mhi_chan->lock);
++		mhi_chan->ch_state = MHI_CH_STATE_ENABLED;
++		write_unlock_irq(&mhi_chan->lock);
++	} else {
++		ret = mhi_update_channel_state(mhi_cntrl, mhi_chan,
++					       MHI_CH_STATE_TYPE_START);
++		if (ret)
++			goto error_pm_state;
++	}
+ 
+ 	mutex_unlock(&mhi_chan->mutex);
+ 
+--- a/drivers/bus/mhi/host/boot.c
++++ b/drivers/bus/mhi/host/boot.c
+@@ -597,6 +597,7 @@
+ 		goto error_ready_state;
+ 	}
+ 
++	mhi_lmi_queue_observed_sbl(mhi_cntrl);
+ 	dev_info(dev, "Wait for device to enter SBL or Mission mode\n");
+ 	return;
+ 

@@ -1,0 +1,13 @@
+[Unit]
+Description=Provide the recorded Bluetooth identity for the built-in controller
+After=systemd-udevd.service
+Before=bluetooth.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/lmi-bt-address
+TimeoutStartSec=50
+RemainAfterExit=yes
+
+[Install]
+WantedBy=bluetooth.service

@@ -1,0 +1,192 @@
+--- a/drivers/bus/mhi/host/pci_generic.c
++++ b/drivers/bus/mhi/host/pci_generic.c
+@@ -12,10 +12,15 @@
+ #include <linux/device.h>
+ #include <linux/mhi.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/pci.h>
+ #include <linux/pm_runtime.h>
+ #include <linux/timer.h>
+ #include <linux/workqueue.h>
++
++/* Offline-only study: enabling this is not validated. */
++static bool lmi_study_enable;
++module_param_named(lmi_study_enable, lmi_study_enable, bool, 0400);
+ 
+ #define MHI_PCI_DEFAULT_BAR_NUM 0
+ 
+@@ -343,6 +348,55 @@
+ 	/* Hardware channels request dedicated hardware event rings */
+ 	MHI_EVENT_CONFIG_HW_DATA(4, 1024, 100),
+ 	MHI_EVENT_CONFIG_HW_DATA(5, 2048, 101)
++};
++
++/* Incomplete study profile: no EDL, EFS or BL channel. */
++static const struct mhi_channel_config lmi_study_channels[] = {
++	MHI_CHANNEL_CONFIG_UL_SBL(2, "SAHARA", 128, 1),
++	MHI_CHANNEL_CONFIG_DL_SBL(3, "SAHARA", 128, 1),
++	MHI_CHANNEL_CONFIG_UL(14, "QMI", 4, 0),
++	MHI_CHANNEL_CONFIG_DL(15, "QMI", 4, 0),
++	MHI_CHANNEL_CONFIG_UL(20, "IPCR", 8, 0),
++	MHI_CHANNEL_CONFIG_DL(21, "IPCR", 8, 0),
++};
++
++static struct mhi_event_config lmi_study_events[] = {
++	{
++		.num_elements = 64,
++		.irq = 1,
++		.channel = U32_MAX,
++		.priority = 1,
++		.mode = MHI_DB_BRST_DISABLE,
++		.data_type = MHI_ER_CTRL,
++	},
++	{
++		.num_elements = 128,
++		.irq_moderation_ms = 5,
++		.irq = 2,
++		.channel = U32_MAX,
++		.priority = 1,
++		.mode = MHI_DB_BRST_DISABLE,
++		.data_type = MHI_ER_DATA,
++	},
++};
++
++static const struct mhi_controller_config lmi_study_config = {
++	.max_channels = 128,
++	.timeout_ms = 8000,
++	.num_channels = ARRAY_SIZE(lmi_study_channels),
++	.ch_cfg = lmi_study_channels,
++	.num_events = ARRAY_SIZE(lmi_study_events),
++	.event_cfg = lmi_study_events,
++};
++
++static const struct mhi_pci_dev_info lmi_study_info = {
++	.name = "lmi-sdx55-study",
++	.fw = "qcom/sdx55m/sbl1.mbn",
++	.config = &lmi_study_config,
++	.bar_num = MHI_PCI_DEFAULT_BAR_NUM,
++	.dma_data_width = 32,
++	.mru_default = 32768,
++	.no_m3 = true,
+ };
+ 
+ static const struct mhi_controller_config mhi_qcom_sa8775p_config = {
+@@ -1116,6 +1170,7 @@
+ 	unsigned long status;
+ 	bool no_m3;
+ 	bool reset_on_remove;
++	bool lmi_study;
+ };
+ 
+ static int mhi_pci_read_reg(struct mhi_controller *mhi_cntrl,
+@@ -1281,6 +1336,11 @@
+ 	struct pci_dev *pdev = to_pci_dev(mhi_cntrl->cntrl_dev);
+ 	int err;
+ 
++	if (mhi_pdev->lmi_study) {
++		dev_warn(&pdev->dev, "study: PCI recovery suppressed\n");
++		return;
++	}
++
+ 	dev_warn(&pdev->dev, "device recovery started\n");
+ 
+ 	if (!pdev->is_virtfn)
+@@ -1313,7 +1373,7 @@
+ 
+ 	set_bit(MHI_PCI_DEV_STARTED, &mhi_pdev->status);
+ 
+-	if (!pdev->is_virtfn)
++	if (!pdev->is_virtfn && !mhi_pdev->lmi_study)
+ 		mod_timer(&mhi_pdev->health_check_timer, jiffies + HEALTH_CHECK_PERIOD);
+ 
+ 	return;
+@@ -1332,6 +1392,9 @@
+ 							     health_check_timer);
+ 	struct mhi_controller *mhi_cntrl = &mhi_pdev->mhi_cntrl;
+ 
++	if (mhi_pdev->lmi_study)
++		return;
++
+ 	if (!test_bit(MHI_PCI_DEV_STARTED, &mhi_pdev->status) ||
+ 			test_bit(MHI_PCI_DEV_SUSPENDED, &mhi_pdev->status))
+ 		return;
+@@ -1387,7 +1450,16 @@
+ 	struct mhi_pci_device *mhi_pdev;
+ 	struct mhi_controller *mhi_cntrl;
+ 	unsigned int dma_data_width;
++	bool lmi_study = false;
+ 	int err;
++
++	if (lmi_study_enable && of_machine_is_compatible("xiaomi,lmi") &&
++	    pdev->vendor == PCI_VENDOR_ID_QCOM && pdev->device == 0x0306 &&
++	    pdev->subsystem_vendor == PCI_VENDOR_ID_QCOM &&
++	    pdev->subsystem_device == 0x010c) {
++		info = &lmi_study_info;
++		lmi_study = true;
++	}
+ 
+ 	dev_info(&pdev->dev, "MHI PCI device found: %s\n", info->name);
+ 
+@@ -1396,6 +1468,7 @@
+ 	if (!mhi_pdev)
+ 		return -ENOMEM;
+ 
++	mhi_pdev->lmi_study = lmi_study;
+ 	INIT_WORK(&mhi_pdev->recovery_work, mhi_pci_recovery_work);
+ 
+ 	if (pdev->is_virtfn && info->vf_config)
+@@ -1478,7 +1551,7 @@
+ 	set_bit(MHI_PCI_DEV_STARTED, &mhi_pdev->status);
+ 
+ 	/* start health check */
+-	if (!pdev->is_virtfn)
++	if (!pdev->is_virtfn && !mhi_pdev->lmi_study)
+ 		mod_timer(&mhi_pdev->health_check_timer, jiffies + HEALTH_CHECK_PERIOD);
+ 
+ 	/* Allow runtime suspend only if both PME from D3Hot and M3 are supported */
+@@ -1548,11 +1621,11 @@
+ 		mhi_unprepare_after_power_down(mhi_cntrl);
+ 	}
+ 
+-	/* cause internal device reset */
+-	mhi_soc_reset(mhi_cntrl);
+-
+-	/* Be sure device reset has been executed */
+-	msleep(MHI_POST_RESET_DELAY_MS);
++	/* Other MHI and PCI reset paths remain possible. */
++	if (!mhi_pdev->lmi_study) {
++		mhi_soc_reset(mhi_cntrl);
++		msleep(MHI_POST_RESET_DELAY_MS);
++	}
+ }
+ 
+ static void mhi_pci_reset_done(struct pci_dev *pdev)
+@@ -1560,6 +1633,9 @@
+ 	struct mhi_pci_device *mhi_pdev = pci_get_drvdata(pdev);
+ 	struct mhi_controller *mhi_cntrl = &mhi_pdev->mhi_cntrl;
+ 	int err;
++
++	if (mhi_pdev->lmi_study)
++		return;
+ 
+ 	/* Restore initial known working PCI state */
+ 	pci_load_saved_state(pdev, mhi_pdev->pci_state);
+@@ -1585,7 +1661,7 @@
+ 	}
+ 
+ 	set_bit(MHI_PCI_DEV_STARTED, &mhi_pdev->status);
+-	if (!pdev->is_virtfn)
++	if (!pdev->is_virtfn && !mhi_pdev->lmi_study)
+ 		mod_timer(&mhi_pdev->health_check_timer, jiffies + HEALTH_CHECK_PERIOD);
+ }
+ 
+@@ -1704,7 +1780,7 @@
+ 	}
+ 
+ 	/* Resume health check */
+-	if (!pdev->is_virtfn)
++	if (!pdev->is_virtfn && !mhi_pdev->lmi_study)
+ 		mod_timer(&mhi_pdev->health_check_timer, jiffies + HEALTH_CHECK_PERIOD);
+ 
+ 	/* It can be a remote wakeup (no mhi runtime_get), update access time */
