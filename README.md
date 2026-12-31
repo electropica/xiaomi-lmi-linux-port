@@ -29,12 +29,12 @@ Ces observations ne garantissent pas que chaque fonction marche sur tous les bui
 | Je cherche… | Document |
 |---|---|
 | Les travaux classés par version du noyau | [Index des noyaux](docs/kernels/README.md) |
-| Les fonctions à valider pour utiliser le téléphone au quotidien | [Checklist d’usage quotidien](docs/status/USAGE-QUOTIDIEN-CHECKLIST.md) |
-| Les essais batterie, leurs résultats et les prochaines pistes | [Checklist batterie](docs/status/BATTERIE-CHECKLIST-2026-12-03.md) |
+| Les essais à poursuivre sur le téléphone actuel | [Checklist Linux 7.4](docs/kernels/linux-7.4/CHECKLIST.md) |
+| Les anciens essais batterie et leurs résultats | [Checklist batterie historique](docs/status/BATTERIE-CHECKLIST-2026-12-03.md) |
 | Les observations sur le téléphone avec Linux 7.3 | [État du téléphone en 7.3](docs/status/LINUX-7.3-HANDSET.md) |
 | Le port actuel et ses limites | [État du port Linux 7.4](docs/status/LINUX-7.4-PORT.md) |
 | Les essais de la caméra avant | [Caméra avant et mécanisme](docs/validation/lmi-front-camera-motor-image-2026-12-06.md) |
-| Les essais restants des caméras et de la vidéo | [Checklist caméras](docs/status/CAMERA-CHECKLIST.md) |
+| Les essais antérieurs des caméras et de la vidéo | [Checklist caméras historique](docs/status/CAMERA-CHECKLIST.md) |
 | Les sources et correctifs noyau | [Développement du noyau](kernel/experimental/linux7/README.md) |
 | Le menu de démarrage et le retour arrière | [Menu de démarrage](build/boot-menu/permanent/README.md) |
 | L’organisation du projet | [Architecture](docs/architecture/ARCHITECTURE.md) |

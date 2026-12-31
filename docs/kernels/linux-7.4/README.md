@@ -9,4 +9,4 @@ Le téléphone de test démarre sous Linux 7.4.0 avec un DTB hérité. Le port r
 - **Batterie et RTC :** le collecteur fonctionne ; une alarme RTC a été observée téléphone éveillé. Le réveil depuis la veille est en cours de vérification.
 - **À vérifier :** réveil USB, veille prolongée, autonomie et fiabilité quotidienne. Une compilation incrémentale propre ne constitue pas un audit complet des avertissements.
 
-Voir le [bilan détaillé](../../status/LINUX-7.4-PORT.md). Les [listes d’essais historiques](../linux-7.3/README.md) peuvent aider à préparer les validations, mais leurs résultats ne sont pas acquis sous 7.4. La recette complète de construction n’est pas encore validée comme autonome.
+Voir le [bilan détaillé](../../status/LINUX-7.4-PORT.md) et la [checklist 7.4](CHECKLIST.md). Les [listes d’essais historiques](../linux-7.3/README.md) peuvent aider à préparer les validations, mais leurs résultats ne sont pas acquis sous 7.4. La recette complète de construction n’est pas encore validée comme autonome.

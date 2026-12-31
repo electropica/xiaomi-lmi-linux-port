@@ -8,7 +8,8 @@ Ce guide aide à trouver une information sans lire tout l’historique. Pour une
 |---|---|
 | Que fait le téléphone aujourd’hui ? | [Accueil](../README.md), puis [état Linux 7.4](kernels/linux-7.4/README.md). |
 | Quels travaux concernent chaque noyau ? | [Index par noyau](kernels/README.md). |
-| Quels essais batterie ont été faits ? | [Checklist batterie](status/BATTERIE-CHECKLIST-2026-12-03.md) : résultats récents en premier, ancien historique plus bas. |
+| Que reste-t-il à valider sur le téléphone actuel ? | [Checklist Linux 7.4](kernels/linux-7.4/CHECKLIST.md). |
+| Quels essais batterie ont été faits auparavant ? | [Checklist batterie historique](status/BATTERIE-CHECKLIST-2026-12-03.md). |
 | Où en est la caméra avant ? | [Essai du capteur et du moteur](validation/lmi-front-camera-motor-image-2026-12-06.md). |
 | Puis-je reconstruire et installer l’image ? | [État du port 7.4](status/LINUX-7.4-PORT.md). La chaîne complète n’est pas encore confirmée reproductible. |
 | Comment sont organisés les fichiers ? | [Architecture technique](architecture/ARCHITECTURE.md). |

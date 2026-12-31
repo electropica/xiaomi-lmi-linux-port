@@ -2,6 +2,8 @@
 
 Ce dossier contient les adaptations de Mobian et de son interface Phosh : applications, caméra, audio, Wi-Fi et gestion de l’énergie. Certaines sont expérimentales ou historiques ; elles ne sont pas toutes installées sur le téléphone actuel.
 
+L’[état Linux 7.4](../docs/kernels/linux-7.4/README.md) et sa [checklist](../docs/kernels/linux-7.4/CHECKLIST.md) priment pour le téléphone actuel. Les documents techniques ci-dessous peuvent décrire des versions antérieures.
+
 | Sujet | Où regarder |
 |---|---|
 | Caméras et application Caméra | [Caméras](camera/README.md) |
