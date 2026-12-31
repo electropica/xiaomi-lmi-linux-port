@@ -1,47 +1,43 @@
-# Mobian sur POCO F2 Pro
+# Mobian on the POCO F2 Pro
 
-Ce projet adapte **Mobian et l’interface Phosh** au POCO F2 Pro / Redmi K30 Pro (`lmi`). Le téléphone de test démarre sous **Linux 7.4.0** ; le port reste expérimental et n’est pas une image prête à installer sur d’autres appareils. Les essais précédents restent à revalider avec ce noyau.
+This project ports **Mobian and Phosh** to the POCO F2 Pro / Redmi K30 Pro (`lmi`). The test phone boots **Linux 7.4.0**. The port is experimental and is not an installation image for other devices.
 
-## Où en est le téléphone ?
+## Current status
 
-Ces observations concernent le téléphone de test sous Linux 7.4 ; les détails et limites figurent dans le [bilan 7.4](docs/kernels/linux-7.4/README.md).
+These observations refer to the test phone running Linux 7.4; see the [7.4 status](docs/kernels/linux-7.4/README.md) for limitations.
 
-| Fonction | État observé |
+| Feature | Observation |
 |---|---|
-| Écran, tactile et Wi-Fi | Fonctionnent sur le téléphone de test. |
-| Son | Deux signaux ont été entendus après redémarrage ; les autres usages restent à vérifier. |
-| Caméra arrière | Un aperçu a été observé ; la stabilité reste à confirmer. |
-| Caméra avant | Un aperçu et la rentrée du module ont été observés ; la qualité vidéo et la fiabilité restent à confirmer. |
-| Batterie et veille | Le collecteur et l’application batterie fonctionnent ; le réveil RTC depuis la veille reste à confirmer. |
-| Réveil USB | À confirmer sur la configuration actuelle. |
+| Display, touch and Wi-Fi | Working on the test phone. |
+| Audio | Two test sounds were heard after reboot; other uses remain to be checked. |
+| Rear camera | Preview observed; stability remains to be verified. |
+| Front camera | Preview and complete module retraction observed; video quality and reliability remain to be verified. |
+| Battery and suspend | Battery collection and the viewer work. A two-minute suspend ended close to a scheduled alarm, but the wake source is not confirmed. |
+| USB wake | Not yet confirmed on the current configuration. |
 
-Ces observations ne garantissent pas que chaque fonction marche sur tous les builds. Le téléphone a aussi connu un blocage pendant une veille prolongée ; la protection batterie dépend des réveils RTC et ne peut pas agir si le système est bloqué.
+These observations do not guarantee operation on every build. The phone has previously frozen during extended suspend; battery protection depends on wakeups and cannot act if the system is locked up.
 
-## Ce qu’on cherche à améliorer
+## Priorities
 
-1. **Batterie :** comprendre la consommation restante à partir des relevés et des essais déjà réalisés.
-2. **Caméras :** fiabiliser l’aperçu arrière, la caméra avant et la rentrée du mécanisme, puis valider le choix de résolution vidéo.
-3. **Fiabilité :** corriger les blocages, vérifier le réveil USB et préserver un retour fonctionnel.
-4. **Build :** documenter les sources et correctifs réellement utilisés pour rendre le noyau 7.4 reproductible.
+1. Understand standby battery consumption using comparable measurements.
+2. Make camera preview, front-camera retraction and video recording reliable.
+3. Investigate freezes and validate RTC and USB wake.
+4. Document the sources and changes needed for a reproducible Linux 7.4 build.
 
-## Trouver une information
+## Find your way around
 
-| Je cherche… | Document |
+| Topic | Document |
 |---|---|
-| Les travaux classés par version du noyau | [Index des noyaux](docs/kernels/README.md) |
-| Les essais à poursuivre sur le téléphone actuel | [Checklist Linux 7.4](docs/kernels/linux-7.4/CHECKLIST.md) |
-| Les anciens essais batterie et leurs résultats | [Checklist batterie historique](docs/status/BATTERIE-CHECKLIST-2026-12-03.md) |
-| Les observations sur le téléphone avec Linux 7.3 | [État du téléphone en 7.3](docs/status/LINUX-7.3-HANDSET.md) |
-| Le port actuel et ses limites | [État du port Linux 7.4](docs/status/LINUX-7.4-PORT.md) |
-| Les essais de la caméra avant | [Caméra avant et mécanisme](docs/validation/lmi-front-camera-motor-image-2026-12-06.md) |
-| Les essais antérieurs des caméras et de la vidéo | [Checklist caméras historique](docs/status/CAMERA-CHECKLIST.md) |
-| Les sources et correctifs noyau | [Développement du noyau](kernel/experimental/linux7/README.md) |
-| Le menu de démarrage et le retour arrière | [Menu de démarrage](build/boot-menu/permanent/README.md) |
-| L’organisation du projet | [Architecture](docs/architecture/ARCHITECTURE.md) |
-| Les dossiers, les termes et les documents historiques | [Guide du dépôt](docs/GUIDE.md) |
+| Current validation tasks | [Linux 7.4 checklist](docs/kernels/linux-7.4/CHECKLIST.md) |
+| Current port details | [Linux 7.4 status](docs/status/LINUX-7.4-PORT.md) |
+| Work by kernel version | [Kernel index](docs/kernels/README.md) |
+| Kernel development | [Kernel directory](kernel/README.md) |
+| Build and boot | [Build directory](build/README.md) |
+| Applications and services | [Userspace directory](userspace/README.md) |
+| Project documentation | [Documentation index](docs/README.md) |
 
-## Anciens noyaux et anciens essais
+## Earlier kernels
 
-Le projet est passé de **Linux 7.2.12 à 7.3.7, puis 7.4.0**. Les essais réalisés sur les noyaux précédents sont conservés comme historique : **ils ne valident pas le noyau actuel**. Ils restent utiles pour comprendre les problèmes déjà rencontrés et éviter de reprendre une piste sans raison.
+The project moved from **Linux 7.2.12 to 7.3.7 and then 7.4.0**. Earlier results are retained as history and **do not validate the current kernel**. Linux 4.19 work is on the `archive/linux-4.19` branch. Historical documents may still be in French.
 
-Les anciens travaux Linux 4.19 sont sur la branche `archive/linux-4.19`. Les firmwares propriétaires, images générées et données personnelles ne sont pas publiés dans ce dépôt. Voir [NOTICE](NOTICE) et [LICENSE](LICENSE).
+Proprietary firmware, generated images and personal data are not published in this repository. See [NOTICE](NOTICE) and [LICENSE](LICENSE).

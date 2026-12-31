@@ -1,3 +1,3 @@
-# Linux 4.19 : archives
+# Linux 4.19: archive
 
-Les travaux historiques sont conservés sur la branche [`archive/linux-4.19`](https://github.com/electropica/xiaomi-lmi-linux-port/tree/archive/linux-4.19). Ils ne valident pas le noyau actuel ; les mesures anciennes doivent être comparées avec leurs conditions et leurs limites.
+Historical work is retained on the [`archive/linux-4.19` branch](https://github.com/electropica/xiaomi-lmi-linux-port/tree/archive/linux-4.19). It does not validate the current kernel; interpret old measurements in their original conditions and limitations.

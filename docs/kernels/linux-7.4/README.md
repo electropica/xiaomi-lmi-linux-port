@@ -1,12 +1,12 @@
-# Linux 7.4 : port actuel
+# Linux 7.4: current port
 
-Le téléphone de test démarre sous Linux 7.4.0 avec un DTB hérité. Le port reste expérimental.
+The test phone boots Linux 7.4.0 with a DTB inherited from the earlier port. The port remains experimental.
 
-- **Démarrage et stockage :** Mobian a démarré après un correctif expérimental UFS/OPP.
-- **Wi-Fi :** la reconnexion automatique après redémarrage a été observée.
-- **Audio :** après correction de l’ordre de démarrage, deux signaux ont été entendus après redémarrage.
-- **Caméras :** les aperçus avant et arrière ont été observés. La fermeture et la rentrée complète du module avant ont été confirmées ; la stabilité et la qualité vidéo restent à vérifier.
-- **Batterie et RTC :** le collecteur fonctionne ; une alarme RTC a été observée téléphone éveillé. Le réveil depuis la veille est en cours de vérification.
-- **À vérifier :** réveil USB, veille prolongée, autonomie et fiabilité quotidienne. Une compilation incrémentale propre ne constitue pas un audit complet des avertissements.
+- **Boot and storage:** Mobian booted after an experimental UFS/OPP fix.
+- **Wi-Fi:** reconnection after reboot was observed.
+- **Audio:** after changes to DSP startup ordering, two sounds were heard after reboot.
+- **Cameras:** front and rear previews were observed. Front-module retraction was confirmed visually; stability and video quality remain to be checked.
+- **Battery and RTC:** the collector works and an RTC alarm was observed while awake. A two-minute suspend ended close to a scheduled alarm, but its wake source was not identified.
+- **Outstanding:** USB wake, extended suspend, battery life and daily reliability. A clean incremental build is not a full warning audit.
 
-Voir le [bilan détaillé](../../status/LINUX-7.4-PORT.md) et la [checklist 7.4](CHECKLIST.md). Les [listes d’essais historiques](../linux-7.3/README.md) peuvent aider à préparer les validations, mais leurs résultats ne sont pas acquis sous 7.4. La recette complète de construction n’est pas encore validée comme autonome.
+See the [detailed status](../../status/LINUX-7.4-PORT.md) and [7.4 checklist](CHECKLIST.md). [Older tests](../linux-7.3/README.md) can guide validation but are not proof for 7.4. A complete standalone build recipe has not yet been validated.

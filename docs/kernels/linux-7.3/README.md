@@ -1,9 +1,9 @@
-# Linux 7.3.7 : historique
+# Linux 7.3.7: historical work
 
-Ce noyau a servi aux essais de batterie, d’audio et des deux caméras. Ces résultats ne valident pas le port 7.4.
+This kernel was used for battery, audio and camera tests. These results do not validate the 7.4 port. The detailed reports are in French.
 
-- [État du téléphone](../../status/LINUX-7.3-HANDSET.md)
-- [État du port et reconstruction](../../status/LINUX-7.3-PORT.md)
-- [Checklist batterie et essais historiques](../../status/BATTERIE-CHECKLIST-2026-12-03.md)
-- [Checklist caméras](../../status/CAMERA-CHECKLIST.md)
-- [Checklist d’usage quotidien](../../status/USAGE-QUOTIDIEN-CHECKLIST.md)
+- [Phone status](../../status/LINUX-7.3-HANDSET.md)
+- [Port status and reconstruction](../../status/LINUX-7.3-PORT.md)
+- [Battery checklist and historical tests](../../status/BATTERIE-CHECKLIST-2026-12-03.md)
+- [Camera checklist](../../status/CAMERA-CHECKLIST.md)
+- [Daily-use checklist](../../status/USAGE-QUOTIDIEN-CHECKLIST.md)

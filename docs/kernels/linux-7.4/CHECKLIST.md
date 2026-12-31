@@ -1,18 +1,18 @@
-# Linux 7.4 : checklist du téléphone de test
+# Linux 7.4: test-device checklist
 
-Une observation ponctuelle ne valide pas toute la fonction. Chaque nouvelle mesure doit préciser la configuration utilisée et ses conditions ; les anciennes cases cochées ne sont pas reportées automatiquement.
+A single observation does not validate an entire feature. Record the configuration and conditions of each new test; completed tests on older kernels do not automatically carry over.
 
-| État | Sujet | Déjà observé sur 7.4 | À vérifier |
+| Status | Area | Observed on 7.4 | Still to check |
 |---|---|---|---|
-| [ ] | Démarrage et stockage | Mobian démarre après correction expérimentale UFS/OPP. | Redémarrages et extinction fiables ; recette et modules reproductibles. |
-| [ ] | Veille et RTC | Alarme reçue téléphone éveillé. | Réveil depuis la veille, durée réelle et reprise ; puis stabilité prolongée. |
-| [ ] | Réveil USB | Non établi. | Réveil au branchement, écran et services après reprise. |
-| [ ] | Batterie | Collecteur actif, application ouverte. | Décharge sur des périodes comparables et batterie basse sous surveillance. |
-| [ ] | Wi-Fi | Reconnexion observée après redémarrage. | Maintien et reprise après veille. |
-| [ ] | Audio | Deux signaux entendus après redémarrage. | Lecture prolongée, appels et reprise après veille. |
-| [ ] | Caméra arrière | Aperçu observé. | Stabilité, orientation, photo et vidéo. |
-| [ ] | Caméra avant | Aperçu observé ; rentrée complète du module confirmée. | Bascule répétée, fermeture, image et qualité vidéo. |
-| [ ] | Téléphonie | Non établi dans ce bilan. | Appels, SMS, données mobiles et reprise après veille. |
-| [ ] | Usage quotidien | Non établi. | Charge, Bluetooth, fiabilité et récupération après panne. |
+| [ ] | Boot and storage | Mobian boots after an experimental UFS/OPP fix. | Reliable reboot and shutdown; reproducible recipe and modules. |
+| [ ] | Suspend and RTC | Alarm observed while awake; a two-minute suspend ended near an alarm. | Identify the wake source, verify RTC wake and extended stability. |
+| [ ] | USB wake | Not established. | Wake on connection and display/service recovery. |
+| [ ] | Battery | Collector active and viewer launched. | Comparable discharge measurements and supervised low-battery behaviour. |
+| [ ] | Wi-Fi | Reconnection observed after reboot. | Connection and recovery after suspend. |
+| [ ] | Audio | Two sounds heard after reboot. | Extended playback, calls and resume. |
+| [ ] | Rear camera | Preview observed. | Stability, orientation, photos and video. |
+| [ ] | Front camera | Preview observed; complete retraction confirmed. | Repeated switching, closure, image and video quality. |
+| [ ] | Telephony | Not established in this checkpoint. | Calls, SMS, mobile data and resume. |
+| [ ] | Daily use | Not established. | Charging, Bluetooth, reliability and recovery. |
 
-Les détails connus figurent dans [l’accueil 7.4](README.md) ; les résultats précédents restent dans les [archives par noyau](../README.md).
+See the [7.4 landing page](README.md) and the [historical kernel index](../README.md).

@@ -1,13 +1,13 @@
-# Linux 7.4 : port en cours
+# Linux 7.4: port status
 
-Le POCO F2 Pro démarre sur Linux 7.4.0 avec le DTB du port précédent. Le stockage UFS et le bureau ont été observés après une correction expérimentale du report de sonde OPP. Cette observation ne valide pas les autres configurations ni la consommation en veille.
+The POCO F2 Pro boots Linux 7.4.0 with the DTB from the earlier port. UFS storage and the desktop were observed after an experimental OPP probe-deferral fix. This does not validate other configurations or standby power consumption.
 
-Le Wi-Fi a été reconnecté après relance du pilote une fois son firmware disponible ; une reprise automatique a ensuite été vérifiée au redémarrage. Le collecteur batterie fonctionne et le visualiseur 0.1.14 se lance. Ces constats ne remplacent pas une campagne de décharge.
+Wi-Fi reconnected after the driver was retried once its firmware became available; automatic recovery was then observed after reboot. The battery collector runs and viewer 0.1.14 launches. These observations are not a discharge campaign.
 
-Les deux capteurs caméra sont détectés et les aperçus arrière et avant ont été observés. Le superviseur a été adapté au noyau 7.4 et le nettoyage de la garde Hall a ensuite été vérifié sur l'appareil : après fermeture, la rentrée complète du module a été confirmée visuellement. Ces essais ne valident pas encore la stabilité et la qualité de la vidéo.
+Both camera sensors are detected and front and rear previews have been observed. The supervisor was adapted for 7.4 and its Hall-guard cleanup was checked on the device: the user visually confirmed complete module retraction after closure. Video quality and stability remain unvalidated.
 
-Le chargement tardif du DSP et l'ordre de démarrage audio ont été corrigés. Après redémarrage, deux signaux ont été entendus sur le téléphone. Cela ne valide pas tous les usages audio.
+DSP startup and audio ordering were adjusted. After reboot, two test sounds were heard; this does not validate all audio use cases.
 
-Le module RTC adapté au noyau 7.4 expose une horloge et une alarme a déclenché une interruption lorsque le téléphone était éveillé. Le réveil RTC depuis la veille reste à confirmer ; un essai est en cours.
+The RTC module exposes a clock and an alarm produced an interrupt while the phone was awake. In a subsequent test, the phone suspended for about two minutes and resumed close to the scheduled alarm, but the available log did not identify the wake source. RTC wake from suspend therefore remains unconfirmed.
 
-Le DTB hérité provoque des avertissements lors de sa décompilation. Sa compatibilité complète avec 7.4, la stabilité de la vidéo, le réveil USB et la veille restent à vérifier. Les images et changements noyau restent expérimentaux ; aucune image flashable n'est publiée ici.
+The inherited DTB produces warnings when decompiled. Full DTB compatibility, video stability, USB wake and extended suspend remain to be checked. Kernel changes and images are experimental; no flashable image is published here.

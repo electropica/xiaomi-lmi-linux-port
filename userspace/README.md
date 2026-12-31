@@ -1,16 +1,14 @@
-# Interface et applications
+# Interface and applications
 
-Ce dossier contient les adaptations de Mobian et de son interface Phosh : applications, caméra, audio, Wi-Fi et gestion de l’énergie. Certaines sont expérimentales ou historiques ; elles ne sont pas toutes installées sur le téléphone actuel.
+This directory contains Mobian and Phosh adaptations, including camera, audio, Wi-Fi and power management. Some are experimental or historical and are not necessarily installed on the current phone.
 
-L’[état Linux 7.4](../docs/kernels/linux-7.4/README.md) et sa [checklist](../docs/kernels/linux-7.4/CHECKLIST.md) priment pour le téléphone actuel. Les documents techniques ci-dessous peuvent décrire des versions antérieures.
+For the current device, start with the [Linux 7.4 status](../docs/kernels/linux-7.4/README.md) and [checklist](../docs/kernels/linux-7.4/CHECKLIST.md). Technical documents below may describe earlier versions.
 
-| Sujet | Où regarder |
+| Topic | Location |
 |---|---|
-| Caméras et application Caméra | [Caméras](camera/README.md) |
-| Interface, tiroir et gestes | [Phosh](phosh/README.md) |
-| Application et relevés de batterie | [Gestion d’énergie](power/README.md), [checklist des essais](../docs/status/BATTERIE-CHECKLIST-2026-12-03.md) |
-| Son et multimédia | [Audio](audio/README.md) |
+| Cameras | [Camera](camera/README.md) |
+| Interface and gestures | [Phosh](phosh/README.md) |
+| Battery application and measurements | [Power management](power/README.md) |
+| Sound and multimedia | [Audio](audio/README.md) |
 | Wi-Fi | [Wi-Fi](wifi/README.md) |
-| Autres applications | [Applications](apps/README.md) |
-
-Pour l’état général et les problèmes encore ouverts, revenez à [l’accueil](../README.md).
+| Other applications | [Applications](apps/README.md) |
