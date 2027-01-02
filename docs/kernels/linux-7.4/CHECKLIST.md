@@ -6,6 +6,7 @@ A single observation does not validate an entire feature. Record the configurati
 |---|---|---|---|
 | [ ] | Boot and storage | Mobian boots after an experimental UFS/OPP fix. | Reliable reboot and shutdown; reproducible recipe and modules. |
 | [ ] | Suspend and RTC | Four 30-minute suspend cycles resumed near their alarms; each increased the RTC IRQ counter by one, without reboot. | Extended stability and other wake sources; an IRQ increment does not exclude simultaneous events. |
+| [ ] | Screen after resume | One overnight resume was followed by about five minutes awake; three later resumes showed the display turning off after 16–17 seconds. The original screen-on request was not captured. | Qualify the instrumented settings-daemon build and trace an abnormal resume; verify the request, timer and display response without assuming RTC was the only wake source. |
 | [ ] | USB wake | Not established. | Wake on connection and display/service recovery. |
 | [ ] | Battery | Collector active and viewer launched. | Comparable discharge measurements and supervised low-battery behaviour. |
 | [ ] | Wi-Fi | Reconnection observed after reboot. | Connection and recovery after suspend. |
